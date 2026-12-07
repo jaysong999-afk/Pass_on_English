@@ -74,10 +74,12 @@ Before production traffic:
 
 1. Point the service domain A record to the Lighthouse public IPv4 address.
 2. Confirm the record from Korea and mainland China.
-3. Create `certbot/www` and start the temporary HTTP configuration with
+3. Create the release-independent ACME webroot with
+   `sudo install -d -m 0755 /opt/pass-on-english/shared/certbot/www`, then start
+   the temporary HTTP configuration with
    `docker compose -f docker-compose.yml -f docker-compose.http.yml up -d nginx`.
    Issue the certificate with Certbot's webroot method for both the apex and
-   `www` names.
+   `www` names, using `/opt/pass-on-english/shared/certbot/www` as the webroot.
 4. Run the normal `docker compose up -d nginx` command to switch to
    `nginx-https.conf`. The final Compose file publishes 443 and mounts
    `/etc/letsencrypt` read-only.
@@ -88,8 +90,18 @@ Before production traffic:
 Certbot's systemd timer renews certificates automatically. Add a deploy hook in
 `/etc/letsencrypt/renewal-hooks/deploy/` that runs `nginx -s reload` inside the
 Compose Nginx service so a renewed certificate is picked up without downtime.
-The included `reload-nginx-after-renewal.sh` script is ready to symlink into that
-directory on the server; make it executable with `chmod 755` first.
+Install the included release-independent hook as a root-owned executable instead
+of symlinking it to a commit-specific release directory:
+
+```bash
+sudo install -o root -g root -m 0755 reload-nginx-after-renewal.sh \
+  /etc/letsencrypt/renewal-hooks/deploy/reload-pass-on-english-nginx
+sudo certbot renew --dry-run
+```
+
+The renewal configuration's `webroot_path` and both entries in `webroot_map`
+must remain `/opt/pass-on-english/shared/certbot/www`. Re-run the dry renewal
+test after every change to the reverse proxy, certificate, or deployment paths.
 
 The normal Compose configuration is the production HTTPS configuration. Use the
 HTTP override only for initial certificate bootstrapping or recovery.
