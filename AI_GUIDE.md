@@ -3,9 +3,9 @@
 > 이 문서는 AI와 개발자가 작업을 시작할 때 가장 먼저 확인해야 하는 프로젝트의 단일 진실 공급원(SSOT)이다.
 > 다른 문서·대화·주석·과거 배포 기록이 이 문서와 충돌하면 이 문서를 우선한다. 충돌을 발견하면 추측하지 말고 사실을 재검증한 뒤 이 문서도 함께 갱신한다.
 
-최종 검증일: 2026-12-09 (migration 058 강사 온보딩 lifecycle 운영 적용·객체/권한/백필 검증 완료)
+최종 검증일: 2026-12-09 (migration 058 및 강사 온보딩·관리자 탐색 릴리스 `6bceaed` 운영 배포·HTTPS 검증 완료)
 기준 브랜치: `main`
-검증된 운영 기준 커밋: `8725c94` (`fix: preserve MFA assurance during password changes`)
+검증된 운영 기준 커밋: `6bceaed` (`fix: restore teacher onboarding and admin navigation`)
 
 ## 1. 절대 혼동하면 안 되는 운영 정보
 
@@ -23,7 +23,7 @@
 | 운영 배포 방식 | Docker Compose (`app`, `cron`, `nginx`) |
 | 서버 릴리스 경로 | `/opt/pass-on-english/releases/<git-short-sha>/deploy/tencent-lighthouse` |
 | DB migration 최신 기준 | `058_teacher_onboarding_lifecycle.sql` — 2026-12-09 싱가포르 운영 DB 단독 적용·컬럼/인덱스/RLS/RPC 권한/신청자 백필 검증 완료 |
-| 현재 운영 이미지 / 릴리스 | `pass-on-english:8725c94` / `/opt/pass-on-english/releases/8725c94` |
+| 현재 운영 이미지 / 릴리스 | `pass-on-english:6bceaed` / `/opt/pass-on-english/releases/6bceaed` |
 | 남은 검증 | 실제 기기의 재부팅 후 로그인 유지와 설치·권한 허용·양방향 Push 수신, 승인된 운영 수강 이관·환불의 실기기·실데이터 확인 필요 |
 
 ### 금지된 연결
@@ -126,7 +126,7 @@ rg -n "yldtimpsgumheiahcwwi" src scripts deploy supabase .github
 해당 릴리스 `.env.production`에 로컬 공개키·비밀키 두 항목만 등록했다. 키 쌍 정상 및 로컬/서버 파일 일치 확인.
 기존 `VAPID_SUBJECT`와 Supabase 설정은 보존했고 원본은 동일 디렉터리의 `.env.production.pre-vapid-*`로 백업했다(두 파일 모두 600).
 이후 사용자 승인으로 `35bb954` 새 릴리스에 환경파일을 복사하고 이미지 태그만 바꿔 새 이미지를 빌드·배포했다.
-현재 환경파일은 `/opt/pass-on-english/releases/8725c94/deploy/tencent-lighthouse/.env.production`이다.
+현재 환경파일은 `/opt/pass-on-english/releases/6bceaed/deploy/tencent-lighthouse/.env.production`이다.
 실행 컨테이너 키와 환경파일 일치, 키 쌍 정상, 실제 HTTPS 브라우저 코드의 공개키 포함 및 비밀키 비노출을 확인했다.
 
 2026-10-19 관리자 보안 비밀값 등록: 기존 운영 환경파일을 `.env.production.bak-admin-security-20261019T125717Z`로 백업하고 `ADMIN_SECURITY_EVENT_HMAC_KEY`, `ADMIN_MFA_SESSION_SECRET`, `ADMIN_MFA_MAX_AGE_DAYS=7`을 등록했다. 두 파일은 소유자 전용 `600` 권한이며 원문은 출력·문서화하지 않았다. 준비 기간에는 `ADMIN_MFA_MODE=optional`을 사용했고, 두 관리자 모두 TOTP 등록·재로그인을 마친 뒤 2026-10-21 `required`로 전환했다.
@@ -300,6 +300,14 @@ https://passonenglish.com/api/health     → 200
 - Compose 설정 검증 후 app 컨테이너만 동일 이미지 `pass-on-english:8725c94`로 재생성했다. 런타임 `ADMIN_MFA_MODE=required`와 미들웨어 번들의 `process.env.ADMIN_MFA_MODE` 런타임 참조, app healthy·재시작 0을 확인했고 cron과 nginx는 중단 없이 계속 실행됐다.
 - `/ko`, `/zh-CN`, `/ko/signup`, `/admin/login`, `/api/health`는 HTTPS 200, 관리자 보안 상태 API 익명 요청은 401, `/admin` 익명 요청은 로그인 화면으로 307 리다이렉트됐다. 최근 app 오류와 nginx 5xx는 0건이며 cron 두 작업은 연속 `failed: 0`이다.
 - 코드·이미지·DB 스키마 변경은 없다. 비상 복구 시 백업 환경파일의 `optional` 설정을 복원하고 app 컨테이너만 재생성한다.
+
+2026-12-09 migration 058 및 강사 온보딩·관리자 탐색 배포 검증:
+
+- migration `058_teacher_onboarding_lifecycle.sql`을 싱가포르 운영 DB에 명시적 단독 트랜잭션으로 적용했다. 신청자 UUID 컬럼·인덱스·본인 조회 RLS·관리자 원자 승인/거절 RPC와 역할별 권한을 확인했고, 신청 7건 전부 신청자 UUID로 연결되며 기존 신청·강사·관리자 행 수는 보존됐다.
+- 커밋 `6bceaed`를 `origin/main`에 푸시하고 `/opt/pass-on-english/releases/6bceaed`에 배포했다. 기존 `f41fe05` 운영 환경파일을 서버 내부에서 복사하고 이미지 태그만 변경했으며 Supabase 싱가포르 URL, `ADMIN_MFA_MODE=required`, `NEXT_PUBLIC_FREE_TRIAL_MODE=paused`를 값 노출 없이 확인했다.
+- 2GB 호스트에서 CPU 1코어·RAM 1200MB·메모리+스왑 2GB 제한 BuildKit으로 production build와 정적 페이지 93개 생성을 통과했다. 격리 후보 컨테이너에서 주요 화면 200, 강사 온보딩 비로그인 307, 신규 강사/관리자 API 익명 401을 확인한 뒤 app→cron→nginx 순서로 전환했다.
+- 운영 app·cron·nginx는 모두 릴리스 `6bceaed`, 재시작 0이고 app은 healthy다. 외부 `/ko`, `/zh-CN`, `/ko/signup`, `/admin/login`, `/teacher/login`, `/api/health`, manifest, Service Worker는 모두 HTTPS 200이며 HTTP는 HTTPS로 301 리다이렉트된다. cron 두 작업은 2회 연속 `failed: 0`, 배포 후 Nginx 5xx는 0건이다.
+- 기존 `f41fe05` 이미지와 릴리스는 즉시 롤백용으로 보존했다. 4주 전 중지된 실패 BuildKit 빌더만 제거해 디스크 사용률을 85%에서 빌드 후 64%로 낮췄으며 앱 이미지·운영 데이터는 삭제하지 않았다.
 
 ## 7. 테스트 기준
 
