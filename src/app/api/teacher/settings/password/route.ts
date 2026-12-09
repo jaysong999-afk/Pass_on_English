@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/lib/auth/session";
+import { requireTeacherAuth } from "@/lib/auth/session";
 import { isAuthError } from "@/lib/auth/errors";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireRole("teacher");
+    const auth = await requireTeacherAuth();
     const body = await request.json().catch(() => null);
     const currentPassword = String(body?.currentPassword ?? "");
     const newPassword = String(body?.newPassword ?? "");

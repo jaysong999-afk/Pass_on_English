@@ -1,6 +1,6 @@
 # Pass on English — 데이터베이스 설계 명세서
 
-> 운영 최신 기준: migration 057 (2026-10-19), 연계 앱 `2bfa6a6` (2026-10-08). 운영 DB에는 migration 이력 테이블이 없으므로 각 SQL 파일은 대상 project ref 확인 후 단독 실행한다. migration 057 연계 관리자 보안 앱은 아직 미배포 상태다.
+> 운영 최신 기준: migration 058 (2026-12-09). 운영 DB에는 migration 이력 테이블이 없으므로 각 SQL 파일은 대상 project ref 확인 후 단독 실행한다. 058은 강사 온보딩 복구와 관리자 원자 승인/거절 기반이며 운영 DB 적용·권한·백필 검증을 완료했다.
 
 ## 0. MVP 구현 현황 (2026-09-01)
 
@@ -891,6 +891,7 @@ supabase db push
 | 55 | `055_repair_enrollment_session_counters.sql` | 완료 수업 카운터·잔여수업 정합성 복구와 학생 범위 채팅 inbox. **2026-10-08 운영 적용·검증 완료** |
 | 56 | `056_close_expired_enrollment_chats.sql` | 학생 1명+강사 1명당 채팅방 1개 강제, 중복 이력 병합·과거 링크 별칭·재수강 재개·최종 수강 종료 차단. **2026-10-08 운영 적용·검증 완료** |
 | 57 | `057_admin_security_audit.sql` | 관리자 보안 감사 이벤트 원장, 보조 인덱스 2개, 관리자 전용 SELECT RLS와 역할별 최소 권한. **2026-10-19 운영 적용·실제 역할 검증 완료, 연계 앱 미배포** |
+| 58 | `058_teacher_onboarding_lifecycle.sql` | 강사 신청자 Auth/profile UUID 연결·본인 조회 RLS·관리자 원자 승인/거절 RPC. **2026-12-09 운영 단독 적용·7건 백필·권한 검증 완료** |
 | E2E seed | `supabase/seeds/e2e_rich_seed.sql` | 운영 migration history와 분리된 통합 테스트 시드 (수강신청·홀드·입금·스케줄·보강·피드백·재수강) |
 
 ### 8.3 `001` 포함 항목 (개념적 순서)
@@ -1020,3 +1021,11 @@ supabase db push
 - 운영 검증에서 컬럼 5개, 이벤트 원장과 RLS/조회 정책, 인덱스 5개, 한도 trigger, 함수 5개, `SECURITY DEFINER`·`postgres` 소유와 역할별 실행 권한을 확인했다.
 - 054는 이전 운영 릴리스 `5618074`가 호출하던 5인자 생성 RPC를 보존한다. 레거시 `p_request_month`는 정책 판단에 사용하지 않고 053의 4인자 DB 권위 RPC로 위임한다. 연계 앱은 `4c043e1`로 운영 배포했다.
 - 4·5인자 함수 모두 `anon` 실행은 차단되고 `authenticated`·`service_role`만 실행 가능하다. 연계 앱 코드는 아직 운영에 배포하지 않았다.
+
+### Migration 058 — 강사 온보딩 lifecycle (2026-12-09 운영 적용 완료)
+
+- `teacher_applications.applicant_user_id`로 Auth/profile 사용자와 1단계 신청을 직접 연결하고 `(applicant_user_id, submitted_at DESC)` 인덱스로 재로그인 시 필요한 신청만 조회한다.
+- 기존 `teacher_id` 또는 Auth 이메일과 일치하는 신청자를 백필했으며 운영 신청 7건 모두 연결되고 매칭 가능한 누락은 0건이다.
+- 신청 본인 조회 RLS는 관리자 또는 `applicant_user_id`/`teacher_id`가 현재 사용자와 같은 행만 허용한다.
+- `admin_review_teacher_application`은 신청·강사 행을 잠근 뒤 상태 변경과 관리자 검토 로그를 한 트랜잭션에서 처리한다. 프로필이 완성되지 않은 신청의 승인은 거부한다.
+- RPC는 `SECURITY DEFINER`, `postgres` 소유, `search_path=pg_catalog`이며 `PUBLIC`·`anon` 실행을 제거하고 `authenticated` 호출 후 함수 내부에서 관리자 역할을 재검증한다.

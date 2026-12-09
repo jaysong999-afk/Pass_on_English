@@ -3,7 +3,6 @@ import { CANONICAL_TIMEZONE } from "@/lib/availability/constants";
 import { DOW_TO_DAY_LABEL } from "@/lib/availability/constants";
 import { getDateKeyInTimezone } from "@/lib/availability/timezone";
 import { getAllEnrollments } from "@/lib/enrollment-store-sync";
-import { getPendingTeacherApplications } from "@/lib/admin/teacher-application-store";
 import { getTeacherWeeklyAvailability } from "@/lib/teacher-availability-store-sync";
 import { getAllTeachers } from "@/lib/teacher-profile-store-sync";
 import {
@@ -77,15 +76,14 @@ function monthCompletedHours(teacherId: string, month: string): number {
 
 export function getAdminTeacherSummaryCounts(): AdminTeacherSummaryCounts {
   const all = getAllTeachers();
-  const pendingApplications = getPendingTeacherApplications().length;
   const pendingTeachers = all.filter((t) => t.status === "pending").length;
 
   return {
     active: all.filter((t) => t.status === "active").length,
-    pending: pendingApplications + pendingTeachers,
+    pending: pendingTeachers,
     onLeave: all.filter((t) => t.status === "on_leave").length,
     terminated: all.filter((t) => t.status === "terminated").length,
-    total: all.length + pendingApplications,
+    total: all.length,
   };
 }
 

@@ -2,7 +2,7 @@
 
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,7 +27,6 @@ function sanitizeAdminNextPath(value: string | null): string {
 }
 
 function AdminLoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = sanitizeAdminNextPath(searchParams.get("next"));
 
@@ -45,11 +44,11 @@ function AdminLoginForm() {
       })
       .then((data) => {
         if (data?.profile?.role === "admin") {
-          router.replace(nextPath);
+          window.location.replace(nextPath);
         }
       })
       .finally(() => setCheckingSession(false));
-  }, [router, nextPath]);
+  }, [nextPath]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -73,8 +72,7 @@ function AdminLoginForm() {
         return;
       }
 
-      router.push(nextPath);
-      router.refresh();
+      window.location.replace(nextPath);
     } catch {
       setError("네트워크 오류가 발생했습니다.");
     } finally {

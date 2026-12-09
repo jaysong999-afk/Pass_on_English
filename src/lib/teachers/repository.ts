@@ -112,6 +112,11 @@ export async function warmTeacherProfileCache() {
   return getAllTeachersFromCache();
 }
 
+export function patchTeacherStatusCache(id: string, status: Teacher["status"]) {
+  const teacher = getTeacherFromCache(id);
+  if (teacher) patchTeacherProfileCache({ ...teacher, status });
+}
+
 export async function listTeacherOptionsInDb(): Promise<
   { id: string; displayName: string; status: Teacher["status"] }[]
 > {

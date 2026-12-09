@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { detachPushSubscription } from "@/lib/push";
@@ -18,13 +17,10 @@ export function LogoutButton({
   variant = "ghost",
   className,
 }: LogoutButtonProps) {
-  const router = useRouter();
-
   async function handleLogout() {
     await detachPushSubscription();
     await fetch("/api/auth/logout", { method: "POST" });
-    router.push(redirectTo);
-    router.refresh();
+    window.location.replace(redirectTo);
   }
 
   return (

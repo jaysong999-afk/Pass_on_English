@@ -1,4 +1,4 @@
-import type { TeacherApplication } from "@/types";
+import type { AdminReviewLogEntry, Teacher, TeacherApplication } from "@/types";
 import { createClient } from "@/lib/supabase/server";
 import { createPrivilegedClient } from "@/lib/supabase/admin";
 import {
@@ -75,10 +75,8 @@ export function getPendingTeacherApplicationsSync() {
     .map((a) => ({ ...a }));
 }
 
-export async function getTeacherApplicationByIdInDb(id: string) {
-  const cached = getTeacherApplicationCache().find((a) => a.id === id);
-  if (cached) return { ...cached };
-
+/** Administrator detail views deliberately bypass the process cache. */
+export async function getTeacherApplicationByIdFreshInDb(id: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("teacher_applications")
@@ -100,8 +98,7 @@ export async function getTeacherApplicationByIdInDb(id: string) {
 
 export async function getTeacherApplicationForApplicantInDb(
   applicationId: string,
-  userId: string,
-  email: string
+  userId: string
 ): Promise<TeacherApplication | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -110,6 +107,7 @@ export async function getTeacherApplicationForApplicantInDb(
       "id, full_name, date_of_birth, phone, facebook_messenger_id, address, email, status, submitted_at, reviewed_at, teacher_id, video_platforms"
     )
     .eq("id", applicationId)
+    .eq("applicant_user_id", userId)
     .maybeSingle();
 
   if (error) {
@@ -117,22 +115,61 @@ export async function getTeacherApplicationForApplicantInDb(
   }
   if (!data) return null;
 
-  const row = data as TeacherApplicationRow;
-  const emailMatch = row.email.trim().toLowerCase() === email.trim().toLowerCase();
-  const ownerMatch = row.teacher_id === userId;
-  if (!emailMatch && !ownerMatch) {
-    return null;
-  }
-
-  const application = rowToApplication(row);
+  const application = rowToApplication(data as TeacherApplicationRow);
   patchTeacherApplicationCache(application);
   return { ...application };
 }
 
-export async function saveTeacherApplicationInDb(
-  input: Omit<TeacherApplication, "id" | "status" | "submittedAt">
-): Promise<TeacherApplication> {
+interface TeacherApplicationReviewRpcResult {
+  application: TeacherApplication;
+  teacherId: string | null;
+  teacherStatus: Teacher["status"] | null;
+  log: AdminReviewLogEntry;
+}
+
+export async function reviewTeacherApplicationInDb(
+  applicationId: string,
+  action: "approve" | "reject",
+  adminName: string
+): Promise<TeacherApplicationReviewRpcResult> {
   const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_review_teacher_application", {
+    p_application_id: applicationId,
+    p_action: action,
+    p_admin_name: adminName,
+  });
+
+  if (error) {
+    throw new Error(`teacher_application_review_failed: ${error.message}`);
+  }
+
+  const raw = data as unknown as TeacherApplicationReviewRpcResult;
+  const result: TeacherApplicationReviewRpcResult = {
+    ...raw,
+    application: {
+      ...raw.application,
+      videoPlatforms: raw.application.videoPlatforms?.length
+        ? raw.application.videoPlatforms
+        : ["ZOOM"],
+    },
+    log: {
+      ...raw.log,
+      detail: raw.log.detail ?? undefined,
+    },
+  };
+  patchTeacherApplicationCache(result.application);
+  return result;
+}
+
+export async function saveTeacherApplicationInDb(
+  input: Omit<TeacherApplication, "id" | "status" | "submittedAt"> & {
+    applicantUserId: string;
+  }
+): Promise<TeacherApplication> {
+  // Email confirmation can leave the new applicant without a browser session.
+  // This server-only write uses the privileged client after the signup route has
+  // created and validated the Auth user.
+  const supabase = createPrivilegedClient();
   const { data, error } = await supabase
     .from("teacher_applications")
     .insert({
@@ -142,6 +179,7 @@ export async function saveTeacherApplicationInDb(
       facebook_messenger_id: input.facebookMessengerId.trim(),
       address: input.address.trim(),
       email: input.email.trim(),
+      applicant_user_id: input.applicantUserId,
       status: "pending",
       video_platforms: input.videoPlatforms,
     })
@@ -159,57 +197,6 @@ export async function saveTeacherApplicationInDb(
   return { ...application };
 }
 
-export async function updateTeacherApplicationStatusInDb(
-  id: string,
-  status: TeacherApplication["status"],
-  reviewedBy?: string
-): Promise<TeacherApplication | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("teacher_applications")
-    .update({
-      status,
-      reviewed_at: new Date().toISOString(),
-      ...(reviewedBy ? { reviewed_by: reviewedBy } : {}),
-    })
-    .eq("id", id)
-    .select(
-      "id, full_name, date_of_birth, phone, facebook_messenger_id, address, email, status, submitted_at, reviewed_at, teacher_id, video_platforms"
-    )
-    .single();
-
-  if (error) {
-    throw new Error(`teacher_application_update_failed: ${error.message}`);
-  }
-  if (!data) return null;
-
-  const application = rowToApplication(data as TeacherApplicationRow);
-  patchTeacherApplicationCache(application);
-  return { ...application };
-}
-
-export async function getTeacherApplicationTeacherIdInDb(
-  applicationId: string
-): Promise<string | null> {
-  const cached = getTeacherApplicationCache().find((a) => a.id === applicationId);
-  if (cached?.teacherId) {
-    return cached.teacherId;
-  }
-
-  const supabase = createPrivilegedClient();
-  const { data, error } = await supabase
-    .from("teacher_applications")
-    .select("teacher_id")
-    .eq("id", applicationId)
-    .maybeSingle();
-
-  if (error) {
-    throw new Error(`teacher_application_teacher_id_fetch_failed: ${error.message}`);
-  }
-
-  return data?.teacher_id ?? null;
-}
-
 export async function linkTeacherApplicationToTeacherInDb(
   applicationId: string,
   teacherId: string
@@ -217,20 +204,11 @@ export async function linkTeacherApplicationToTeacherInDb(
   const supabase = createPrivilegedClient();
   const { error: appError } = await supabase
     .from("teacher_applications")
-    .update({ teacher_id: teacherId })
+    .update({ teacher_id: teacherId, applicant_user_id: teacherId })
     .eq("id", applicationId);
 
   if (appError) {
     throw new Error(`teacher_application_link_failed: ${appError.message}`);
-  }
-
-  const { error: teacherError } = await supabase
-    .from("teachers")
-    .update({ application_id: applicationId })
-    .eq("id", teacherId);
-
-  if (teacherError) {
-    throw new Error(`teacher_application_id_update_failed: ${teacherError.message}`);
   }
 
   const cached = getTeacherApplicationCache().find((a) => a.id === applicationId);

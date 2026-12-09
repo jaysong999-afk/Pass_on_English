@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { notifyChatMessageInDb } from "@/lib/chat/notifications";
 import type { UserRole } from "@/types";
 import { assertTeacherIsActive, getAuthContext } from "@/lib/auth/session";
+import { isAuthError } from "@/lib/auth/errors";
 import { createClient } from "@/lib/supabase/server";
 import {
   reloadChatMessagesInDb,
@@ -36,6 +37,9 @@ export async function GET(request: Request) {
     if (!auth) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     }
+    if (auth.profile.role === "teacher") {
+      await assertTeacherIsActive(auth.userId);
+    }
 
     const { searchParams } = new URL(request.url);
     const roomId = searchParams.get("roomId");
@@ -46,6 +50,9 @@ export async function GET(request: Request) {
     const result = await reloadChatMessagesInDb(roomId, parseChatCursor(searchParams));
     return NextResponse.json(result);
   } catch (error) {
+    if (isAuthError(error)) {
+      return NextResponse.json({ error: error.code }, { status: error.status });
+    }
     console.error("[GET /api/chat/messages]", error);
     const message = error instanceof Error ? error.message : "chat_messages_failed";
     return NextResponse.json(
@@ -60,6 +67,9 @@ export async function POST(request: Request) {
     const auth = await getAuthContext();
     if (!auth) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    }
+    if (auth.profile.role === "teacher") {
+      await assertTeacherIsActive(auth.userId);
     }
 
     const body = (await request.json()) as {
@@ -86,10 +96,6 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "learner_not_found" }, { status: 404 });
       }
     }
-    if (body.senderRole === "teacher") {
-      await assertTeacherIsActive(auth.userId);
-    }
-
     const message = await sendChatMessageInDb({
       senderId: auth.userId,
       roomId: body.roomId,
@@ -105,6 +111,9 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ message });
   } catch (error) {
+    if (isAuthError(error)) {
+      return NextResponse.json({ error: error.code }, { status: error.status });
+    }
     const message = error instanceof Error ? error.message : "send_failed";
     return NextResponse.json(
       { error: message },

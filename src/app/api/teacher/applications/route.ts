@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { listTeacherApplications } from "@/lib/admin/teacher-application-store";
 import {
   getTeacherApplicationForApplicantInDb,
-  listTeacherApplicationsInDb,
 } from "@/lib/teacher-applications/repository";
 import { registerTeacherApplicantInDb } from "@/lib/teacher-applications/register-applicant";
 import { ensureTeacherApplicationsBootstrapped } from "@/lib/lesson-scheduler-bootstrap";
@@ -66,6 +65,9 @@ function mapRegisterError(error: unknown) {
   }
 
   if (message.includes("auth_signin_failed")) {
+    if (message.toLowerCase().includes("email not confirmed")) {
+      return { error: "email_confirmation_required" as const, status: 403 };
+    }
     return { error: "email_already_registered" as const, status: 409 };
   }
 
@@ -81,7 +83,6 @@ function mapRegisterError(error: unknown) {
 }
 
 export async function GET(request: Request) {
-    await ensureTeacherApplicationsBootstrapped();
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
 
@@ -90,8 +91,7 @@ export async function GET(request: Request) {
       const context = await requireRole("teacher");
       const application = await getTeacherApplicationForApplicantInDb(
         id,
-        context.userId,
-        context.email
+        context.userId
       );
       if (!application) {
         return NextResponse.json({ error: "not_found" }, { status: 404 });
@@ -100,7 +100,7 @@ export async function GET(request: Request) {
     }
 
     await requireRole("admin");
-    await listTeacherApplicationsInDb();
+    await ensureTeacherApplicationsBootstrapped();
     return NextResponse.json({ applications: listTeacherApplications() });
   } catch (err) {
     if (isAuthError(err)) {
@@ -111,7 +111,6 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await ensureTeacherApplicationsBootstrapped();
   try {
     const body = await request.json();
     const input = parseSignupInput(body);
@@ -124,9 +123,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "password_too_short" }, { status: 400 });
     }
 
-    const application = await registerTeacherApplicantInDb(input);
+    const { application, emailConfirmationRequired } =
+      await registerTeacherApplicantInDb(input);
 
-    return NextResponse.json({ application }, { status: 201 });
+    return NextResponse.json(
+      {
+        application,
+        emailConfirmationRequired,
+        next: emailConfirmationRequired
+          ? "/teacher/signup/check-email"
+          : "/teacher/onboarding",
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("[teacher/applications POST]", error);
     const mapped = mapRegisterError(error);

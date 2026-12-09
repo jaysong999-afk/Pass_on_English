@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -26,6 +27,7 @@ const TeacherSessionContext = createContext<TeacherSessionValue>({
 });
 
 export function TeacherSessionProvider({ children }: { children: ReactNode }) {
+  const refreshInFlight = useRef<Promise<void> | null>(null);
   const [value, setValue] = useState<TeacherSessionValue>({
     teacherId: null,
     teacherName: null,
@@ -33,38 +35,53 @@ export function TeacherSessionProvider({ children }: { children: ReactNode }) {
     loading: true,
   });
 
-  const refreshSession = useCallback(async () => {
-    try {
-      const data = await apiRequest<{
+  const refreshSession = useCallback(() => {
+    if (refreshInFlight.current) return refreshInFlight.current;
+
+    const refresh = (async () => {
+      try {
+        const data = await apiRequest<{
         authenticated?: boolean;
         user?: { id: string };
         profile?: { role?: string; fullName?: string | null };
-      }>("/api/auth/session");
+        next?: string;
+        teacherOnboardingStage?: string;
+        }>("/api/auth/session");
 
-      if (data.authenticated && data.profile?.role === "teacher" && data.user?.id) {
+        if (data.authenticated && data.profile?.role === "teacher" && data.user?.id) {
+          if (data.teacherOnboardingStage !== "active") {
+            window.location.replace(data.next ?? "/teacher/onboarding");
+            return;
+          }
+          setValue({
+            teacherId: data.user.id,
+            teacherName: data.profile.fullName ?? null,
+            authenticated: true,
+            loading: false,
+          });
+          return;
+        }
+
         setValue({
-          teacherId: data.user.id,
-          teacherName: data.profile.fullName ?? null,
-          authenticated: true,
+          teacherId: null,
+          teacherName: null,
+          authenticated: false,
           loading: false,
         });
-        return;
+      } catch {
+        setValue({
+          teacherId: null,
+          teacherName: null,
+          authenticated: false,
+          loading: false,
+        });
       }
+    })().finally(() => {
+      refreshInFlight.current = null;
+    });
 
-      setValue({
-        teacherId: null,
-        teacherName: null,
-        authenticated: false,
-        loading: false,
-      });
-    } catch {
-      setValue({
-        teacherId: null,
-        teacherName: null,
-        authenticated: false,
-        loading: false,
-      });
-    }
+    refreshInFlight.current = refresh;
+    return refresh;
   }, []);
 
   useEffect(() => {

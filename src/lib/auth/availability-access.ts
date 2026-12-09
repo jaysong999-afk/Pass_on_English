@@ -1,6 +1,6 @@
 import type { AuthContext } from "@/lib/auth/types";
 import { forbidden, unauthorized } from "@/lib/auth/errors";
-import { getAuthContext, requireTeacherAuth } from "@/lib/auth/session";
+import { assertTeacherIsActive, getAuthContext, requireTeacherAuth } from "@/lib/auth/session";
 import { resolveTeacherId } from "@/lib/teachers/resolve-teacher-id";
 
 export async function authorizeAvailabilityRead(rawTeacherId: string): Promise<{
@@ -25,6 +25,7 @@ export async function authorizeAvailabilityRead(rawTeacherId: string): Promise<{
     if (context.userId !== teacherId) {
       throw forbidden("teacher_mismatch");
     }
+    await assertTeacherIsActive(context.userId);
     return { teacherId, context };
   }
 

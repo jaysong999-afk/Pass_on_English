@@ -1,4 +1,5 @@
 import { appendAdminReviewLogInDb, getAdminReviewLogsByCategorySync } from "@/lib/admin/admin-review-log-repository";
+import { prependAdminReviewLogCache } from "@/lib/admin/admin-review-log-cache";
 import {
   getPendingStudentRegistrations,
   getStudentRegistrationById,
@@ -10,10 +11,7 @@ import {
   getPendingTeacherApplications,
 } from "@/lib/admin/teacher-application-store";
 import {
-  getTeacherApplicationByIdInDb,
-  getTeacherApplicationTeacherIdInDb,
-  listTeacherApplicationsInDb,
-  updateTeacherApplicationStatusInDb,
+  reviewTeacherApplicationInDb,
 } from "@/lib/teacher-applications/repository";
 import {
   confirmEnrollmentPaymentInDb,
@@ -31,7 +29,7 @@ import {
 } from "@/lib/reschedule-store-sync";
 import { countReschedulesRequiringAdminAttention } from "@/lib/reschedule/admin-monitoring";
 import { updateLearnerRegistrationStatus } from "@/lib/account-store-sync";
-import { updateTeacherStatusInDb, warmTeacherProfileCache } from "@/lib/teachers/repository";
+import { patchTeacherStatusCache } from "@/lib/teachers/repository";
 import { decorateEnrollmentRenewal, getRenewalWindowState, isRenewalSystemAutoOffer } from "@/lib/enrollments/renewal-window";
 import { getAllLessons } from "@/lib/teacher-lesson-store-sync";
 import { getAllEnrollments } from "@/lib/enrollment-store-sync";
@@ -115,55 +113,33 @@ export async function processAdminReviewAction(input: {
   }
 
   if (input.category === "teacher_signup") {
-    const application = await getTeacherApplicationByIdInDb(input.targetId);
-    if (!application) return { error: "not_found" };
-    if (application.status !== "pending") return { error: "not_pending" };
-
-    if (input.action === "approve") {
-      const teacherId = await getTeacherApplicationTeacherIdInDb(input.targetId);
-      if (!teacherId) {
-        return { error: "profile_incomplete" };
-      }
-
-      const updatedTeacher = await updateTeacherStatusInDb(teacherId, "active");
-      if (!updatedTeacher) {
-        return { error: "teacher_not_found" };
-      }
-
-      await updateTeacherApplicationStatusInDb(input.targetId, "approved");
-      await warmTeacherProfileCache();
-      await listTeacherApplicationsInDb();
-
-      const log = await appendAdminReviewLogInDb({
-        category: "teacher_signup",
-        action: "approved",
-        targetId: input.targetId,
-        targetLabel: application.fullName,
-        detail: application.email,
-        adminName,
-      });
-      return { log };
+    if (input.action !== "approve" && input.action !== "reject") {
+      return { error: "invalid_action" };
     }
-    if (input.action === "reject") {
-      const teacherId = await getTeacherApplicationTeacherIdInDb(input.targetId);
-      if (teacherId) {
-        await updateTeacherStatusInDb(teacherId, "terminated");
-        await warmTeacherProfileCache();
+    try {
+      const result = await reviewTeacherApplicationInDb(
+        input.targetId,
+        input.action,
+        adminName
+      );
+      if (result.teacherId && result.teacherStatus) {
+        patchTeacherStatusCache(result.teacherId, result.teacherStatus);
       }
-
-      await updateTeacherApplicationStatusInDb(input.targetId, "rejected");
-      await listTeacherApplicationsInDb();
-
-      const log = await appendAdminReviewLogInDb({
-        category: "teacher_signup",
-        action: "rejected",
-        targetId: input.targetId,
-        targetLabel: application.fullName,
-        adminName,
-      });
-      return { log };
+      prependAdminReviewLogCache(result.log);
+      return { log: result.log };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      const knownErrors = [
+        "not_found",
+        "not_pending",
+        "profile_incomplete",
+        "teacher_not_found",
+        "application_link_mismatch",
+      ];
+      const known = knownErrors.find((code) => message.includes(code));
+      if (known) return { error: known };
+      throw error;
     }
-    return { error: "invalid_action" };
   }
 
   if (input.category === "student_signup") {

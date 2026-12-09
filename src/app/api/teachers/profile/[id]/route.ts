@@ -41,6 +41,13 @@ export async function PUT(
 
     await ensureTeacherProfilesBootstrapped();
     const { id } = await params;
+    const current = getTeacherById(id);
+    if (!current) {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
+    if (current.status === "pending" && parsed.data.status === "active") {
+      return NextResponse.json({ error: "application_review_required" }, { status: 409 });
+    }
     const teacher = await updateTeacherProfileInDb(id, parsed.data);
     if (!teacher) {
       return NextResponse.json({ error: "not_found" }, { status: 404 });

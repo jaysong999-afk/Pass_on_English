@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   Eye,
   MessageSquarePlus,
@@ -50,6 +50,7 @@ import {
   type ChatMessageCursor,
   type ChatMessagePageInfo,
 } from "@/lib/chat/message-page";
+import { replaceBrowserSearchParams } from "@/hooks/useUrlTabState";
 
 type CsTab = "monitor" | "direct";
 const EMPTY_PAGE: ChatMessagePageInfo = { hasMore: false, nextCursor: null };
@@ -105,8 +106,6 @@ function QuickRepliesBar({
 
 export function CsManagerPanel() {
   const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
   const [quickReplyTemplates, setQuickReplyTemplates] = useState<QuickReplyTemplate[]>([]);
   const [csTab, setCsTab] = useState<CsTab>(() =>
     searchParams.get("view") === "direct" || searchParams.has("thread") ? "direct" : "monitor"
@@ -142,8 +141,8 @@ export function CsManagerPanel() {
     params.set("view", view);
     if (view === "direct" && threadId) params.set("thread", threadId);
     else params.delete("thread");
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-  }, [pathname, router, searchParams]);
+    replaceBrowserSearchParams(params);
+  }, [searchParams]);
 
   const loadDirectThreads = useCallback(async () => {
     setDirectLoading(true);

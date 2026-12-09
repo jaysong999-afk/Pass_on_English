@@ -23,15 +23,20 @@ import {
 import type { Teacher } from "@/types";
 import { formatCurrency } from "@/lib/utils";
 import { PersonAvatar } from "@/components/shared/PersonAvatar";
+import { useUrlTabState } from "@/hooks/useUrlTabState";
+
+const TEACHER_FILTERS = ["all", "active", "pending", "on_leave", "terminated"] as const;
+type TeacherFilter = (typeof TEACHER_FILTERS)[number];
 
 export default function AdminTeachersPage() {
   const [summary, setSummary] = useState<AdminTeacherSummaryCounts | null>(null);
   const [teachers, setTeachers] = useState<AdminTeacherListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [pendingApplications, setPendingApplications] = useState<
-    { id: string; fullName: string; email: string }[]
+    { id: string; fullName: string; email: string; teacherId?: string | null }[]
   >([]);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [filter, setFilter] = useUrlTabState(TEACHER_FILTERS, "all", "status");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,14 +69,20 @@ export default function AdminTeachersPage() {
     }
   }
 
+  const filteredTeachers =
+    filter === "all" ? teachers : teachers.filter((teacher) => teacher.status === filter);
+  const incompleteApplications = pendingApplications.filter((application) => !application.teacherId).length;
+  const reviewableApplications = pendingApplications.length - incompleteApplications;
+
   return (
     <div className="space-y-6">
       {summary && (
-        <div className="grid grid-cols-4 gap-4">
-          <SummaryCard icon={UserCheck} label="활성" value={summary.active} accent="text-emerald-600" />
-          <SummaryCard icon={Users} label="승인 대기" value={summary.pending} accent="text-amber-600" />
-          <SummaryCard icon={PauseCircle} label="휴직" value={summary.onLeave} accent="text-blue-600" />
-          <SummaryCard icon={UserX} label="종료" value={summary.terminated} accent="text-gray-600" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <SummaryCard icon={Users} label="전체" value={summary.total} accent="text-violet-600" filter="all" selected={filter === "all"} onSelect={setFilter} />
+          <SummaryCard icon={UserCheck} label="활성" value={summary.active} accent="text-emerald-600" filter="active" selected={filter === "active"} onSelect={setFilter} />
+          <SummaryCard icon={Users} label="승인 대기" value={summary.pending} accent="text-amber-600" filter="pending" selected={filter === "pending"} onSelect={setFilter} />
+          <SummaryCard icon={PauseCircle} label="휴직" value={summary.onLeave} accent="text-blue-600" filter="on_leave" selected={filter === "on_leave"} onSelect={setFilter} />
+          <SummaryCard icon={UserX} label="종료" value={summary.terminated} accent="text-gray-600" filter="terminated" selected={filter === "terminated"} onSelect={setFilter} />
         </div>
       )}
 
@@ -79,11 +90,16 @@ export default function AdminTeachersPage() {
         <Card className="border-amber-200 bg-amber-50/50">
           <CardContent className="flex items-center justify-between gap-4 py-4">
             <p className="text-sm text-amber-900">
-              승인 대기 가입 신청 <strong>{pendingApplications.length}건</strong>
+              가입 진행 중 <strong>{pendingApplications.length}건</strong>
+              {incompleteApplications > 0 && (
+                <span className="ml-2 text-amber-700">
+                  (승인 검토 가능 {reviewableApplications}건 · 프로필 작성 필요 {incompleteApplications}건)
+                </span>
+              )}
             </p>
             <Button size="sm" variant="outline" asChild>
-              <Link href={`/admin/teachers/applications/${pendingApplications[0].id}`}>
-                신청 검토
+              <Link href="/admin/reschedule?tab=teacher">
+                가입 진행 모두 보기
               </Link>
             </Button>
           </CardContent>
@@ -112,15 +128,15 @@ export default function AdminTeachersPage() {
                 </TableCell>
               </TableRow>
             )}
-            {!loading && teachers.length === 0 && (
+            {!loading && filteredTeachers.length === 0 && (
               <TableRow>
                 <TableCell colSpan={8} className="py-10 text-center text-sm text-gray-500">
-                  등록된 선생님이 없습니다.
+                  선택한 상태의 선생님이 없습니다.
                 </TableCell>
               </TableRow>
             )}
             {!loading &&
-              teachers.map((teacher) => (
+              filteredTeachers.map((teacher) => (
                 <TableRow key={teacher.id}>
                   <TableCell>
                     <div className="flex items-center gap-3">
@@ -183,20 +199,33 @@ function SummaryCard({
   label,
   value,
   accent,
+  filter,
+  selected,
+  onSelect,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   value: number;
   accent: string;
+  filter: TeacherFilter;
+  selected: boolean;
+  onSelect: (filter: TeacherFilter) => void;
 }) {
   return (
-    <Card>
-      <CardContent className="flex items-center gap-4 p-5">
-        <Icon className={`h-8 w-8 ${accent}`} />
-        <div>
-          <p className="text-2xl font-bold tabular-nums">{value}</p>
-          <p className="text-sm text-gray-500">{label}</p>
-        </div>
+    <Card className={selected ? "border-violet-300 ring-2 ring-violet-100" : "transition-colors hover:border-violet-200"}>
+      <CardContent className="p-0">
+        <button
+          type="button"
+          className="flex w-full items-center gap-4 p-5 text-left"
+          aria-pressed={selected}
+          onClick={() => onSelect(filter)}
+        >
+          <Icon className={`h-8 w-8 ${accent}`} />
+          <div>
+            <p className="text-2xl font-bold tabular-nums">{value}</p>
+            <p className="text-sm text-gray-500">{label}</p>
+          </div>
+        </button>
       </CardContent>
     </Card>
   );

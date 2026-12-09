@@ -19,8 +19,14 @@ export async function PATCH(request: Request) {
   if (isAdminGuardResponse(guard)) return guard;
 
   await ensureAdminReviewsBootstrapped();
+  let body: Record<string, unknown>;
   try {
-    const body = await request.json();
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
+  }
+
+  try {
     const category = body.category as
       | "reschedule"
       | "teacher_signup"
@@ -55,7 +61,8 @@ export async function PATCH(request: Request) {
       log: result.log,
       snapshot: getAdminReviewSnapshot(),
     });
-  } catch {
-    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
+  } catch (error) {
+    console.error("[admin/reviews PATCH]", error);
+    return NextResponse.json({ error: "review_failed" }, { status: 500 });
   }
 }

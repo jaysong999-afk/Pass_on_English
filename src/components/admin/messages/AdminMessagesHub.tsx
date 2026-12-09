@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Headphones, Megaphone, Radio, ScrollText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,13 +9,12 @@ import { BroadcastPanel } from "@/components/admin/messages/BroadcastPanel";
 import { CsManagerPanel } from "@/components/admin/messages/CsManagerPanel";
 import { PushNotificationsPanel } from "@/components/admin/messages/PushNotificationsPanel";
 import { StudentAnnouncementsPanel } from "@/components/admin/messages/StudentAnnouncementsPanel";
+import { replaceBrowserSearchParams } from "@/hooks/useUrlTabState";
 
 const MESSAGE_TABS = ["notices", "cs", "broadcast", "push"] as const;
 type MessageTab = (typeof MESSAGE_TABS)[number];
 
 function AdminMessagesHubContent() {
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const activeTab: MessageTab = MESSAGE_TABS.includes(requestedTab as MessageTab)
@@ -31,7 +30,7 @@ function AdminMessagesHubContent() {
       params.delete("view");
       params.delete("thread");
     }
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    replaceBrowserSearchParams(params);
   }
 
   return (

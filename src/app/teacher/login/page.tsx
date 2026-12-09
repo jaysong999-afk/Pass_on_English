@@ -46,7 +46,7 @@ export default function TeacherLoginPage() {
         return;
       }
 
-      router.push("/teacher");
+      router.push(typeof data.next === "string" ? data.next : "/teacher");
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
@@ -106,9 +106,17 @@ export default function TeacherLoginPage() {
                 />
               </div>
               {error ? (
-                <p className="text-sm text-red-600" role="alert">
-                  {error}
-                </p>
+                <div className="space-y-1" role="alert">
+                  <p className="text-sm text-red-600">{error}</p>
+                  {error === "Please verify your email before signing in." && (
+                    <Link
+                      href="/teacher/signup/check-email"
+                      className="text-sm font-semibold text-emerald-700 hover:underline"
+                    >
+                      Resend the confirmation email
+                    </Link>
+                  )}
+                </div>
               ) : null}
               <Button
                 type="submit"

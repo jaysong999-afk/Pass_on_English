@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createPrivilegedClient } from "@/lib/supabase/admin";
 import type { UserRole } from "@/lib/auth/types";
 import { fetchAuthProfile } from "@/lib/auth/session";
-import { AuthError, forbidden, wrongRole } from "@/lib/auth/errors";
+import { AuthError, wrongRole } from "@/lib/auth/errors";
 import {
   classifyLoginFailure,
   loginErrorLogFields,
@@ -14,6 +14,7 @@ import {
   recordLoginFailure,
 } from "@/lib/auth/login-rate-limit";
 import { appendAdminSecurityEvent } from "@/lib/admin/security-events";
+import { getTeacherOnboardingSnapshotInDb } from "@/lib/teacher-onboarding/repository";
 
 const TRANSIENT_RETRY_DELAY_MS = 300;
 
@@ -137,19 +138,10 @@ export async function POST(request: Request) {
       throw wrongRole(expectedRole, profile.role);
     }
 
-    if (profile.role === "teacher") {
-      const admin = createPrivilegedClient();
-      const { data: teacher } = await admin
-        .from("teachers")
-        .select("status")
-        .eq("id", data.user.id)
-        .maybeSingle();
-
-      if (!teacher || teacher.status !== "active") {
-        await supabase.auth.signOut();
-        throw forbidden("teacher_not_active");
-      }
-    }
+    const teacherOnboarding =
+      profile.role === "teacher"
+        ? await getTeacherOnboardingSnapshotInDb(data.user.id)
+        : null;
 
     clearLoginFailures(request, email);
 
@@ -167,6 +159,12 @@ export async function POST(request: Request) {
         email: data.user.email,
       },
       profile,
+      ...(teacherOnboarding
+        ? {
+            next: teacherOnboarding.destination,
+            teacherOnboardingStage: teacherOnboarding.stage,
+          }
+        : {}),
     });
   } catch (err) {
     await supabase.auth.signOut();

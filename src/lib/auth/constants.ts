@@ -86,6 +86,13 @@ export function isPublicApiPath(pathname: string, method: string): boolean {
   }
 
   if (
+    pathname === "/api/teacher/onboarding/resend-confirmation" &&
+    method === "POST"
+  ) {
+    return true;
+  }
+
+  if (
     (pathname === "/api/pricing-plans" || /^\/api\/pricing-plans\/[^/]+$/.test(pathname)) &&
     isReadMethod
   ) {

@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { fetchTeacherApplicationById } from "@/lib/teacher-applications";
 import { formatDate } from "@/lib/utils";
 import type { TeacherApplication } from "@/types";
 
@@ -24,13 +23,24 @@ export default function AdminTeacherApplicationPage() {
   const [application, setApplication] = useState<TeacherApplication | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<"not_found" | "forbidden" | "failed" | null>(null);
+  const [reviewError, setReviewError] = useState("");
 
   useEffect(() => {
     const id = String(params.id ?? "");
-    fetchTeacherApplicationById(id).then((result) => {
-      setApplication(result.ok ? result.application : null);
-      setLoading(false);
-    });
+    fetch(`/api/admin/teacher-applications/${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then(async (response) => {
+        const data = (await response.json().catch(() => ({}))) as {
+          application?: TeacherApplication;
+        };
+        if (response.ok && data.application) {
+          setApplication(data.application);
+          return;
+        }
+        setLoadError(response.status === 404 ? "not_found" : response.status === 401 || response.status === 403 ? "forbidden" : "failed");
+      })
+      .catch(() => setLoadError("failed"))
+      .finally(() => setLoading(false));
   }, [params.id]);
 
   if (loading) {
@@ -38,11 +48,17 @@ export default function AdminTeacherApplicationPage() {
   }
 
   if (!application) {
-    return <p className="text-gray-500">신청 내역을 찾을 수 없습니다.</p>;
+    const message = loadError === "forbidden"
+      ? "관리자 인증을 확인할 수 없습니다. 다시 로그인해 주세요."
+      : loadError === "failed"
+        ? "신청 내역을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
+        : "신청 내역을 찾을 수 없습니다.";
+    return <p className="text-gray-500">{message}</p>;
   }
 
   async function handleReview(action: "approve" | "reject") {
     setBusy(true);
+    setReviewError("");
     try {
       const res = await fetch("/api/admin/reviews", {
         method: "PATCH",
@@ -54,8 +70,15 @@ export default function AdminTeacherApplicationPage() {
         }),
       });
       if (res.ok) {
-        router.push("/admin/reschedule");
+        router.push("/admin/reschedule?tab=teacher");
+        return;
       }
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      setReviewError(
+        data.error === "profile_incomplete"
+          ? "강사가 프로필 작성을 완료한 뒤 승인할 수 있습니다."
+          : "처리하지 못했습니다. 상태를 새로고침한 뒤 다시 시도해 주세요."
+      );
     } finally {
       setBusy(false);
     }
@@ -87,18 +110,30 @@ export default function AdminTeacherApplicationPage() {
       </Card>
 
       {application.status === "pending" && (
-        <div className="flex gap-3">
-          <Button className="flex-1" disabled={busy} onClick={() => handleReview("approve")}>
-            승인 (계정 활성화)
-          </Button>
-          <Button
-            variant="outline"
-            className="flex-1 text-red-600"
-            disabled={busy}
-            onClick={() => handleReview("reject")}
-          >
-            거절
-          </Button>
+        <div className="space-y-3">
+          {!application.teacherId && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              강사가 프로필 작성을 완료해야 승인할 수 있습니다.
+            </p>
+          )}
+          {reviewError && <p className="text-sm text-red-600">{reviewError}</p>}
+          <div className="flex gap-3">
+            <Button
+              className="flex-1"
+              disabled={busy || !application.teacherId}
+              onClick={() => handleReview("approve")}
+            >
+              승인 (계정 활성화)
+            </Button>
+            <Button
+              variant="outline"
+              className="flex-1 text-red-600"
+              disabled={busy}
+              onClick={() => handleReview("reject")}
+            >
+              거절
+            </Button>
+          </div>
         </div>
       )}
 

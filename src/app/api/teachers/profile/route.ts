@@ -30,12 +30,9 @@ export async function POST(request: Request) {
     }
     const body = parsed.data;
 
-    await ensureTeacherProfilesBootstrapped();
-
     const application = await getTeacherApplicationForApplicantInDb(
       body.applicationId,
-      context.userId,
-      context.email
+      context.userId
     );
     if (!application) {
       return NextResponse.json({ error: "application_not_found" }, { status: 404 });

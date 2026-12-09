@@ -96,7 +96,9 @@ async function enforceAdminMfa(
   securityUrl.pathname = "/admin/security";
   securityUrl.search = "";
   securityUrl.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
-  return copyResponseCookies(response, NextResponse.redirect(securityUrl));
+  const redirect = NextResponse.redirect(securityUrl);
+  redirect.headers.set("Cache-Control", "private, no-store");
+  return copyResponseCookies(response, redirect);
 }
 
 async function enforceRoles(

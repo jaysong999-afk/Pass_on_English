@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
@@ -209,7 +209,6 @@ interface AdminAppShellProps {
 
 export function AdminAppShell({ children }: AdminAppShellProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const header = resolvePageHeader(pathname);
   const [sessionReady, setSessionReady] = useState(false);
   const initialPathname = useRef(pathname);
@@ -226,14 +225,14 @@ export function AdminAppShell({ children }: AdminAppShellProps) {
         if (cancelled) return;
         if (data?.profile?.role !== "admin") {
           const next = encodeURIComponent(initialPathname.current);
-          router.replace(`/admin/login?next=${next}`);
+          window.location.replace(`/admin/login?next=${next}`);
           return;
         }
         setSessionReady(true);
       })
       .catch(() => {
         if (!cancelled) {
-          router.replace("/admin/login");
+          window.location.replace("/admin/login");
         }
       });
 
@@ -242,7 +241,7 @@ export function AdminAppShell({ children }: AdminAppShellProps) {
     };
   // The admin layout persists across client-side navigation; middleware still
   // validates every protected request and route transition.
-  }, [router]);
+  }, []);
 
   if (!sessionReady) {
     return (
@@ -277,6 +276,7 @@ export function AdminAppShell({ children }: AdminAppShellProps) {
                     <li key={item.href}>
                       <Link
                         href={item.href}
+                        prefetch={pathname !== "/admin/security"}
                         title={item.description}
                         className={cn(
                           "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",

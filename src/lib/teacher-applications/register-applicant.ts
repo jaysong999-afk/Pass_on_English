@@ -7,6 +7,12 @@ import {
   getTeacherApplicationForApplicantInDb,
 } from "@/lib/teacher-applications/repository";
 import { ensurePrivilegedAuthProfile } from "@/lib/auth/profile-provisioning";
+import { teacherOnboardingCallbackUrl } from "@/lib/teacher-onboarding/email";
+
+export interface TeacherApplicantRegistrationResult {
+  application: TeacherApplication;
+  emailConfirmationRequired: boolean;
+}
 
 function hasServiceRoleKey(): boolean {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -107,8 +113,7 @@ async function recoverExistingApplicant(
   if (existingId) {
     const application = await getTeacherApplicationForApplicantInDb(
       existingId,
-      user.id,
-      input.email
+      user.id
     );
     if (application) {
       return application;
@@ -123,6 +128,7 @@ async function recoverExistingApplicant(
     address: input.address,
     email: input.email,
     videoPlatforms: input.videoPlatforms,
+    applicantUserId: user.id,
   });
 }
 
@@ -156,7 +162,7 @@ async function createTeacherUserViaAdmin(input: TeacherSignupInput): Promise<str
 async function createTeacherUserId(
   supabase: SupabaseClient,
   input: TeacherSignupInput
-): Promise<string> {
+): Promise<{ userId: string; emailConfirmationRequired: boolean }> {
   const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
     email: input.email.trim(),
     password: input.password,
@@ -167,6 +173,7 @@ async function createTeacherUserId(
         phone: input.phone.trim(),
         locale: "ko",
       },
+      emailRedirectTo: teacherOnboardingCallbackUrl(),
     },
   });
 
@@ -175,7 +182,10 @@ async function createTeacherUserId(
   }
 
   if (!signUpError && signUpData.user?.id) {
-    return signUpData.user.id;
+    return {
+      userId: signUpData.user.id,
+      emailConfirmationRequired: !signUpData.session,
+    };
   }
 
   if (!signUpError) {
@@ -192,7 +202,7 @@ async function createTeacherUserId(
     try {
       const userId = await createTeacherUserViaAdmin(input);
       await signInApplicant(supabase, input);
-      return userId;
+      return { userId, emailConfirmationRequired: false };
     } catch (adminError) {
       const adminMessage =
         adminError instanceof Error ? adminError.message : "auth_signup_failed";
@@ -208,26 +218,25 @@ async function createTeacherUserId(
 
 export async function registerTeacherApplicantInDb(
   input: TeacherSignupInput
-): Promise<TeacherApplication> {
+): Promise<TeacherApplicantRegistrationResult> {
   const supabase = await createClient();
 
   try {
-    const userId = await createTeacherUserId(supabase, input);
+    const { userId, emailConfirmationRequired } = await createTeacherUserId(supabase, input);
     await updateTeacherProfile(supabase, userId, input);
 
     const existingId = await findExistingApplicationId(input.email);
     if (existingId) {
       const application = await getTeacherApplicationForApplicantInDb(
         existingId,
-        userId,
-        input.email
+        userId
       );
       if (application) {
-        return application;
+        return { application, emailConfirmationRequired };
       }
     }
 
-    return saveTeacherApplicationInDb({
+    const application = await saveTeacherApplicationInDb({
       fullName: input.fullName,
       dateOfBirth: input.dateOfBirth,
       phone: input.phone,
@@ -235,12 +244,15 @@ export async function registerTeacherApplicantInDb(
       address: input.address,
       email: input.email,
       videoPlatforms: input.videoPlatforms,
+      applicantUserId: userId,
     });
+    return { application, emailConfirmationRequired };
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
 
     if (isAlreadyRegisteredMessage(message)) {
-      return recoverExistingApplicant(supabase, input);
+      const application = await recoverExistingApplicant(supabase, input);
+      return { application, emailConfirmationRequired: false };
     }
 
     throw error;

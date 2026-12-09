@@ -29,6 +29,17 @@ import {
 import { formatCurrency, formatDate, formatTime } from "@/lib/utils";
 import { CANONICAL_TIMEZONE } from "@/lib/availability/constants";
 import type { EnrollmentStatus, Lesson, PaymentStatus } from "@/types";
+import { useUrlTabState } from "@/hooks/useUrlTabState";
+
+const STUDENT_DETAIL_TABS = [
+  "enrollments",
+  "lessons",
+  "payments",
+  "feedback",
+  "reports",
+  "reschedule",
+  "chat",
+] as const;
 
 const PAYMENT_LABELS: Record<PaymentStatus, string> = {
   confirmed: "확인됨",
@@ -61,6 +72,7 @@ const ACCOUNT_TYPE_LABELS = {
 export default function AdminStudentDetailPage() {
   const params = useParams();
   const studentId = params.id as string;
+  const [tab, setTab] = useUrlTabState(STUDENT_DETAIL_TABS, "enrollments");
   const [detail, setDetail] = useState<AdminStudentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -284,7 +296,7 @@ export default function AdminStudentDetailPage() {
         </Card>
       )}
 
-      <Tabs defaultValue="enrollments">
+      <Tabs value={tab} onValueChange={(value) => setTab(value as (typeof STUDENT_DETAIL_TABS)[number])}>
         <TabsList className="flex h-auto flex-wrap gap-1">
           <TabsTrigger value="enrollments">수강 이력</TabsTrigger>
           <TabsTrigger value="lessons">수업</TabsTrigger>

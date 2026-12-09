@@ -24,6 +24,15 @@ import {
 import type { Lesson, Teacher } from "@/types";
 import { CANONICAL_TIMEZONE } from "@/lib/availability/constants";
 import { formatCurrency, formatDate, formatTime } from "@/lib/utils";
+import { useUrlTabState } from "@/hooks/useUrlTabState";
+
+const TEACHER_DETAIL_TABS = [
+  "lessons",
+  "enrollments",
+  "feedback",
+  "salary",
+  "penalties",
+] as const;
 
 const LESSON_STATUS: Record<Lesson["status"], string> = {
   scheduled: "예정",
@@ -43,6 +52,7 @@ const ENROLLMENT_STATUS: Record<string, string> = {
 export default function AdminTeacherDetailPage() {
   const params = useParams();
   const teacherId = params.id as string;
+  const [tab, setTab] = useUrlTabState(TEACHER_DETAIL_TABS, "lessons");
   const [detail, setDetail] = useState<AdminTeacherDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [statusSaving, setStatusSaving] = useState(false);
@@ -206,7 +216,7 @@ export default function AdminTeacherDetailPage() {
       {detail.application && (
         <Card className="border-amber-100 bg-amber-50/40">
           <CardHeader>
-            <CardTitle className="text-base">가입 신청 정보</CardTitle>
+            <CardTitle className="text-base">가입·기본 정보</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-3 text-sm">
             <Row label="실명" value={detail.application.fullName} />
@@ -215,14 +225,14 @@ export default function AdminTeacherDetailPage() {
             <Row label="신청일" value={formatDate(detail.application.submittedAt, "ko")} />
             <Button size="sm" variant="outline" asChild className="col-span-2 w-fit">
               <Link href={`/admin/teachers/applications/${detail.application.id}`}>
-                지원서 상세
+                상세 정보
               </Link>
             </Button>
           </CardContent>
         </Card>
       )}
 
-      <Tabs defaultValue="lessons">
+      <Tabs value={tab} onValueChange={(value) => setTab(value as (typeof TEACHER_DETAIL_TABS)[number])}>
         <TabsList className="flex h-auto flex-wrap gap-1">
           <TabsTrigger value="lessons">수업</TabsTrigger>
           <TabsTrigger value="enrollments">수강 이력</TabsTrigger>

@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Copy, Eye, EyeOff, KeyRound, RefreshCw, ShieldCheck, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -40,7 +39,6 @@ function safeNextPath(value: string | null): string {
 }
 
 function MfaSecurityPanel() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = safeNextPath(searchParams.get("next"));
   const [status, setStatus] = useState<SecurityStatus | null>(null);
@@ -156,9 +154,11 @@ function MfaSecurityPanel() {
       setQrImageFailed(false);
       setShowSecret(false);
       setMessage("2단계 인증이 확인되었습니다.");
+      if (searchParams.has("next")) {
+        window.location.replace(nextPath);
+        return;
+      }
       await loadStatus();
-      router.refresh();
-      if (searchParams.has("next")) router.replace(nextPath);
     } catch (verifyError) {
       console.error("[admin/security] verification failed", verifyError);
       setError("인증번호가 올바르지 않거나 만료되었습니다. 새 번호로 다시 시도해 주세요.");
@@ -332,8 +332,16 @@ function MfaSecurityPanel() {
                 <Button type="button" variant="outline" onClick={revokeOtherSessions} disabled={working}>
                   다른 기기에서 로그아웃
                 </Button>
-                <Button asChild className="bg-violet-600 hover:bg-violet-700">
-                  <Link href={nextPath}>관리자 화면으로 이동</Link>
+                <Button
+                  type="button"
+                  className="bg-violet-600 hover:bg-violet-700"
+                  disabled={working}
+                  onClick={() => {
+                    setWorking(true);
+                    window.location.replace(nextPath);
+                  }}
+                >
+                  {working ? "이동 중…" : "관리자 화면으로 이동"}
                 </Button>
               </div>
             </div>

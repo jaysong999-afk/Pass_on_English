@@ -67,7 +67,7 @@ export default function TeacherSignupPage() {
         setError(teacherApplicationErrorMessage(result.error));
         return;
       }
-      router.push(`/teacher/signup/profile?applicationId=${result.application.id}`);
+      router.push(result.next);
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {

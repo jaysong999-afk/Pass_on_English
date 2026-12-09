@@ -3,7 +3,7 @@
 > 이 문서는 AI와 개발자가 작업을 시작할 때 가장 먼저 확인해야 하는 프로젝트의 단일 진실 공급원(SSOT)이다.
 > 다른 문서·대화·주석·과거 배포 기록이 이 문서와 충돌하면 이 문서를 우선한다. 충돌을 발견하면 추측하지 말고 사실을 재검증한 뒤 이 문서도 함께 갱신한다.
 
-최종 검증일: 2026-10-20 (관리자 MFA 비밀번호 변경 수정 `8725c94` 운영 배포 및 HTTPS 검증 완료)
+최종 검증일: 2026-12-09 (migration 058 강사 온보딩 lifecycle 운영 적용·객체/권한/백필 검증 완료)
 기준 브랜치: `main`
 검증된 운영 기준 커밋: `8725c94` (`fix: preserve MFA assurance during password changes`)
 
@@ -22,9 +22,9 @@
 | 폐기 대상 Supabase project ref | `yldtimpsgumheiahcwwi` |
 | 운영 배포 방식 | Docker Compose (`app`, `cron`, `nginx`) |
 | 서버 릴리스 경로 | `/opt/pass-on-english/releases/<git-short-sha>/deploy/tencent-lighthouse` |
-| DB migration 최신 기준 | `057_admin_security_audit.sql` — 2026-10-19 싱가포르 운영 DB 적용·인덱스/RLS/역할별 권한 검증 및 연계 앱 배포 완료 |
+| DB migration 최신 기준 | `058_teacher_onboarding_lifecycle.sql` — 2026-12-09 싱가포르 운영 DB 단독 적용·컬럼/인덱스/RLS/RPC 권한/신청자 백필 검증 완료 |
 | 현재 운영 이미지 / 릴리스 | `pass-on-english:8725c94` / `/opt/pass-on-english/releases/8725c94` |
-| 남은 검증 | 두 번째 관리자의 실제 AAL2 비밀번호 변경·재로그인, 실제 기기의 재부팅 후 로그인 유지와 설치·권한 허용·양방향 Push 수신, 승인된 운영 수강 이관·환불의 실기기·실데이터 확인 필요 |
+| 남은 검증 | 실제 기기의 재부팅 후 로그인 유지와 설치·권한 허용·양방향 Push 수신, 승인된 운영 수강 이관·환불의 실기기·실데이터 확인 필요 |
 
 ### 금지된 연결
 
@@ -88,7 +88,7 @@ rg -n "yldtimpsgumheiahcwwi" src scripts deploy supabase .github
 ### Migration
 
 - migration 디렉터리: `supabase/migrations/`
-- 현재 운영 기준: 기존 `001`~`042` 적용 기준에 `043`을 2026-09-03, `044`를 2026-09-06, `045`~`048`을 2026-10-06, `049`~`052`를 2026-10-07, `053`~`056`을 2026-10-08, `057`을 2026-10-19 싱가포르 운영 DB에 각각 단독 적용. `024`는 운영 migration이 아니라 `supabase/seeds/`로 분리됐다.
+- 현재 운영 기준: 기존 `001`~`042` 적용 기준에 `043`을 2026-09-03, `044`를 2026-09-06, `045`~`048`을 2026-10-06, `049`~`052`를 2026-10-07, `053`~`056`을 2026-10-08, `057`을 2026-10-19, `058`을 2026-12-09 싱가포르 운영 DB에 각각 단독 적용. `024`는 운영 migration이 아니라 `supabase/seeds/`로 분리됐다.
 - `039_repair_auth_refresh_token_sequence.sql`: 이전 후 refresh token PK/sequence 충돌 복구.
 - `040_restore_auth_profile_provisioning.sql`: `auth.users` → `public.profiles` 트리거 복구와 누락 프로필 backfill.
 - `041_targeted_chat_inbox.sql`: 사용자 범위 채팅 inbox/thread 집계, 채팅 인덱스와 enrollment/admin 대화방 lifecycle trigger.
@@ -105,6 +105,7 @@ rg -n "yldtimpsgumheiahcwwi" src scripts deploy supabase .github
 - `055_repair_enrollment_session_counters.sql`은 2026-10-08 운영 DB에 단독 적용했다. 완료 수업 trigger를 `SECURITY DEFINER`로 보강하고 실제 완료 수업 기준 카운터를 안전하게 backfill했으며, 활성·결제 완료 수강의 잔여수업 부족을 미해결 일정 아래로 내리지 않도록 정합성을 복구했다. 수강 단위 lessons 인덱스와 학생 범위 채팅 inbox RPC를 추가했고, 양의 완료 카운터 누락·잔여 부족 행은 0건으로 확인했다. 연계 앱은 `662886c`로 운영 배포했다.
 - `056_close_expired_enrollment_chats.sql`은 2026-10-08 싱가포르 운영 DB에 단독 트랜잭션으로 적용했다. 적용 전 채팅방 10개·학생/강사 조합 8개·중복 조합 2개를 확인했고, 적용 후 채팅방 8개·조합 8개·중복 0개·별칭 2개·메시지 21개를 확인했다. 학생·강사 쌍별 UNIQUE, 기존 중복 방 병합, 수강 lifecycle trigger, 재수강 재개, 최종 수강 종료 차단, 과거 링크 resolver와 역할별 RPC 권한을 검증했다. 연계 앱은 `2bfa6a6`으로 운영 배포했다.
 - `057_admin_security_audit.sql`은 2026-10-19 싱가포르 운영 DB에 단독 트랜잭션으로 적용했다. `admin_security_events`와 보조 인덱스 2개, RLS와 관리자 SELECT 정책을 확인했다. `anon`은 실제 REST 조회가 `401/42501`로 거부되고, `authenticated`는 SELECT만 허용되며 관리자 컨텍스트만 행을 조회했다. `service_role` 실제 INSERT도 확인했으며 검증용 임시 행은 즉시 제거했다. 연계 관리자 보안 앱은 `ee6ad29`부터 운영 배포됐다.
+- `058_teacher_onboarding_lifecycle.sql`은 2026-12-09 싱가포르 운영 DB에 명시적 단독 트랜잭션으로 적용했다. 신청자 Auth/profile UUID 컬럼·복합 인덱스·본인 조회 RLS와 관리자 원자 승인/거절 RPC를 추가했다. 신청 7건 전부 신청자 UUID로 백필되고 매칭 가능한 누락은 0건이며 기존 신청 7건·대기 2건·강사 6명·대기 강사 1명·관리자 2명은 보존됐다. RPC는 `SECURITY DEFINER`, `postgres` 소유, `search_path=pg_catalog`이고 `PUBLIC`·`anon` 실행은 차단되며 `authenticated`만 호출 가능하고 함수 내부에서 관리자 역할을 재검증한다.
 - 같은 날 운영 DB에 `supabase_migrations.schema_migrations`가 없음을 확인했다. 043은 Management API를 통한 해당 SQL 파일 단독 트랜잭션 실행으로 적용했고, CLI 이력을 임의로 생성하거나 과거 이력을 복구하지 않았다. `db push`/전체 migration 재적용 금지: 실제 객체와 과거 적용 기록을 대조한 이력 정합화가 먼저 필요하다.
 - 로컬 `supabase/.temp`의 구 프로젝트 연결을 발견하여 실행을 중단한 후, 공식 CLI `link`로 싱가포르 project ref 및 pooler를 재설정·확인했다. 향후 CLI 실행 전 숨김/ignored 파일의 project-ref도 반드시 확인한다.
 - 운영 DB 적용 전 대상 project ref를 출력 가능한 비밀이 아닌 URL/ref 수준에서 확인하고, 데이터 보존형 SQL인지 검토한다.
@@ -128,7 +129,7 @@ rg -n "yldtimpsgumheiahcwwi" src scripts deploy supabase .github
 현재 환경파일은 `/opt/pass-on-english/releases/8725c94/deploy/tencent-lighthouse/.env.production`이다.
 실행 컨테이너 키와 환경파일 일치, 키 쌍 정상, 실제 HTTPS 브라우저 코드의 공개키 포함 및 비밀키 비노출을 확인했다.
 
-2026-10-19 관리자 보안 비밀값 등록: 기존 운영 환경파일을 `.env.production.bak-admin-security-20261019T125717Z`로 백업하고 `ADMIN_SECURITY_EVENT_HMAC_KEY`, `ADMIN_MFA_SESSION_SECRET`, `ADMIN_MFA_MAX_AGE_DAYS=7`을 등록했다. 두 파일은 소유자 전용 `600` 권한이며 원문은 출력·문서화하지 않았다. 두 관리자 모두 TOTP 등록을 마칠 때까지 `ADMIN_MFA_MODE=optional`을 유지한다.
+2026-10-19 관리자 보안 비밀값 등록: 기존 운영 환경파일을 `.env.production.bak-admin-security-20261019T125717Z`로 백업하고 `ADMIN_SECURITY_EVENT_HMAC_KEY`, `ADMIN_MFA_SESSION_SECRET`, `ADMIN_MFA_MAX_AGE_DAYS=7`을 등록했다. 두 파일은 소유자 전용 `600` 권한이며 원문은 출력·문서화하지 않았다. 준비 기간에는 `ADMIN_MFA_MODE=optional`을 사용했고, 두 관리자 모두 TOTP 등록·재로그인을 마친 뒤 2026-10-21 `required`로 전환했다.
 
 필수 운영 변수:
 
@@ -291,6 +292,14 @@ https://passonenglish.com/api/health     → 200
 - 로컬 TypeScript 검사, 관리자 보안 경계 17개, TOTP QR 4개와 production build를 통과했다. 서버에서는 CPU·메모리 제한 BuildKit으로 정적 페이지 89개를 포함한 이미지를 생성했고 이미지 `pass-on-english:8725c94` ID는 `sha256:59995954214dc8be2efda1f361deaf05b4be7b321e9b75604a8220d6796440b0`이다.
 - 격리 후보에서 `/ko`, `/zh-CN`, `/ko/signup`, `/admin/login`, `/api/health` 200, 비밀번호 변경 API 익명 401, 싱가포르 Supabase URL과 오류 로그 0건을 확인한 뒤 app→cron→nginx 순서로 전환했다. 운영 app은 healthy·재시작 0이고 cron 두 작업은 두 주기 연속 `failed: 0`, 최근 Nginx 5xx는 0건이다.
 - DB 스키마와 Supabase 설정은 변경하지 않았다. 이전 `2ee8760` 릴리스와 이미지는 즉시 롤백용으로 보존했으며, 두 번째 관리자의 실제 AAL2 비밀번호 변경과 재로그인은 사용자가 최종 확인한다.
+
+2026-10-21 관리자 MFA 의무화 검증:
+
+- 사용자가 두 관리자 계정의 개별 TOTP 등록과 로그아웃 후 AAL2 재로그인을 모두 확인한 뒤 운영 릴리스 `8725c94`의 `ADMIN_MFA_MODE`를 `optional`에서 `required`로 전환했다.
+- 변경 전 환경파일을 동일 서버의 `.env.production.pre-mfa-required-20261021T074629Z`에 `root:root`, 권한 `600`으로 백업했다. 보안 비밀값 원문은 출력하거나 변경하지 않았고 운영 Supabase가 싱가포르 프로젝트인지 다시 확인했다.
+- Compose 설정 검증 후 app 컨테이너만 동일 이미지 `pass-on-english:8725c94`로 재생성했다. 런타임 `ADMIN_MFA_MODE=required`와 미들웨어 번들의 `process.env.ADMIN_MFA_MODE` 런타임 참조, app healthy·재시작 0을 확인했고 cron과 nginx는 중단 없이 계속 실행됐다.
+- `/ko`, `/zh-CN`, `/ko/signup`, `/admin/login`, `/api/health`는 HTTPS 200, 관리자 보안 상태 API 익명 요청은 401, `/admin` 익명 요청은 로그인 화면으로 307 리다이렉트됐다. 최근 app 오류와 nginx 5xx는 0건이며 cron 두 작업은 연속 `failed: 0`이다.
+- 코드·이미지·DB 스키마 변경은 없다. 비상 복구 시 백업 환경파일의 `optional` 설정을 복원하고 app 컨테이너만 재생성한다.
 
 ## 7. 테스트 기준
 

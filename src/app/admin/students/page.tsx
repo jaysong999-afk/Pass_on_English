@@ -17,6 +17,9 @@ import {
 import type { AdminStudentListItem } from "@/lib/admin/student-overview-store";
 import { formatSessionBalance } from "@/lib/sessions";
 import type { PaymentStatus } from "@/types";
+import { useUrlTabState } from "@/hooks/useUrlTabState";
+
+const STUDENT_LIST_TABS = ["active", "past"] as const;
 
 const paymentLabels: Record<
   PaymentStatus,
@@ -29,6 +32,7 @@ const paymentLabels: Record<
 };
 
 export default function AdminStudentsPage() {
+  const [tab, setTab] = useUrlTabState(STUDENT_LIST_TABS, "active");
   const [activeStudents, setActiveStudents] = useState<AdminStudentListItem[]>([]);
   const [pastStudents, setPastStudents] = useState<AdminStudentListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -152,7 +156,7 @@ export default function AdminStudentsPage() {
         />
       </div>
 
-      <Tabs defaultValue="active">
+      <Tabs value={tab} onValueChange={(value) => setTab(value as (typeof STUDENT_LIST_TABS)[number])}>
         <TabsList>
           <TabsTrigger value="active">수강 중</TabsTrigger>
           <TabsTrigger value="past">과거 수강</TabsTrigger>

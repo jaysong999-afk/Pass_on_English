@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAuthContext } from "@/lib/auth/session";
+import { assertTeacherIsActive, getAuthContext } from "@/lib/auth/session";
 import { getAdminDirectThreadForProfileInDb } from "@/lib/admin/messages/repository";
 import {
   getChatInboxInDb,
@@ -23,6 +23,13 @@ async function requireRequestedRole(role: PortalRole) {
   }
   if (auth.profile.role !== role) {
     return { error: NextResponse.json({ error: "forbidden" }, { status: 403 }) };
+  }
+  if (role === "teacher") {
+    try {
+      await assertTeacherIsActive(auth.userId);
+    } catch {
+      return { error: NextResponse.json({ error: "teacher_not_active" }, { status: 403 }) };
+    }
   }
   return { auth };
 }

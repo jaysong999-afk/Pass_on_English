@@ -79,13 +79,13 @@ function SignupProfileContent() {
       <Card className="w-full max-w-lg border-0 shadow-2xl shadow-black/20">
         <CardContent className="py-10 text-center space-y-4">
           <p className="text-sm text-gray-600">
-            Please complete step 1 first while signed in, then return to this page.
+            Sign in with the account you created to continue your teaching profile.
           </p>
           <Link
-            href="/teacher/signup"
+            href="/teacher/login"
             className="inline-block text-sm font-semibold text-emerald-700 hover:underline"
           >
-            Back to registration
+            Continue to sign in
           </Link>
         </CardContent>
       </Card>

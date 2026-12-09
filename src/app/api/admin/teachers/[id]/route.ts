@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { guardAdminApi, isAdminGuardResponse } from "@/lib/auth/admin-api-guard";
 import type { Teacher } from "@/types";
 import { getAdminTeacherDetail } from "@/lib/admin/teacher-detail-store";
+import { getTeacherById } from "@/lib/teacher-profile-store-sync";
 import { updateTeacherStatusInDb } from "@/lib/teachers/repository";
 import { ensureAdminTeachersBootstrapped } from "@/lib/lesson-scheduler-bootstrap";
 
@@ -44,6 +45,14 @@ export async function PATCH(
   const allowed: Teacher["status"][] = ["active", "on_leave", "terminated", "pending"];
   if (!allowed.includes(body.status)) {
     return NextResponse.json({ error: "invalid_status" }, { status: 400 });
+  }
+
+  const current = getTeacherById(id);
+  if (!current) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+  if (current.status === "pending" && body.status === "active") {
+    return NextResponse.json({ error: "application_review_required" }, { status: 409 });
   }
 
   const updated = await updateTeacherStatusInDb(id, body.status);

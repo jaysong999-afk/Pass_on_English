@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/lib/auth/session";
+import { requireTeacherAuth } from "@/lib/auth/session";
 import { isAuthError } from "@/lib/auth/errors";
 import { isTeacherSpecialty } from "@/lib/teacher-specialties";
 import { getTeacherSelfSettingsInDb, updateTeacherSelfSettingsInDb } from "@/lib/teachers/repository";
 
 export async function GET() {
   try {
-    const auth = await requireRole("teacher");
+    const auth = await requireTeacherAuth();
     const settings = await getTeacherSelfSettingsInDb(auth.userId, auth.email);
     if (!settings) return NextResponse.json({ error: "not_found" }, { status: 404 });
     return NextResponse.json({ settings });
@@ -19,7 +19,7 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    const auth = await requireRole("teacher");
+    const auth = await requireTeacherAuth();
     const body = await request.json().catch(() => null);
     const displayName = String(body?.displayName ?? "").trim();
     const bio = String(body?.bio ?? "").trim();

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { assertLearnerAccess, getAuthContext, requireTeacherAuth } from "@/lib/auth/session";
+import { assertLearnerAccess, assertTeacherIsActive, getAuthContext, requireTeacherAuth } from "@/lib/auth/session";
 import { authErrorResponse } from "@/lib/auth/api-guard";
+import { isAuthError } from "@/lib/auth/errors";
 import { resolveTeacherId } from "@/lib/teachers/resolve-teacher-id";
 import {
   approveRescheduleRequestInDb,
@@ -51,6 +52,9 @@ export async function GET(request: Request) {
       ) {
         return NextResponse.json({ error: "forbidden" }, { status: 403 });
       }
+      if (context.profile.role === "teacher") {
+        await assertTeacherIsActive(context.userId);
+      }
       const resolved = resolveTeacherId(teacherId) ?? teacherId;
       return NextResponse.json({
         requests: await listTeacherRescheduleRequestsInDb(resolved),
@@ -80,6 +84,9 @@ export async function POST(request: Request) {
     if (context.profile.role !== "student" && context.profile.role !== "teacher") {
       return NextResponse.json({ error: "forbidden" }, { status: 403 });
     }
+    if (context.profile.role === "teacher") {
+      await assertTeacherIsActive(context.userId);
+    }
 
     const body = await request.json();
     const lessonId = typeof body.lessonId === "string" ? body.lessonId.trim() : "";
@@ -101,6 +108,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ request: result.request }, { status: 201 });
   } catch (error) {
+    if (isAuthError(error)) return authErrorResponse(error);
     console.error("[lessons/reschedule POST]", error);
     if (error instanceof Error && /lesson_reschedule_requests|create_lesson_reschedule_request/.test(error.message)) {
       return NextResponse.json({ error: "reschedule_storage_unavailable" }, { status: 503 });
@@ -115,6 +123,9 @@ export async function PATCH(request: Request) {
     if (!context) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     if (context.profile.role !== "student" && context.profile.role !== "teacher") {
       return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    }
+    if (context.profile.role === "teacher") {
+      await assertTeacherIsActive(context.userId);
     }
 
     const body = await request.json();
@@ -140,6 +151,7 @@ export async function PATCH(request: Request) {
     }
     return NextResponse.json({ request: result.request });
   } catch (error) {
+    if (isAuthError(error)) return authErrorResponse(error);
     console.error("[lessons/reschedule PATCH]", error);
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }

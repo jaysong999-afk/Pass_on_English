@@ -28,6 +28,7 @@ import { AdminLessonOperationLogPanel } from "@/components/admin/operations/Admi
 import { useAdminLessonModal } from "@/components/admin/operations/useAdminLessonModal";
 import type { AdminLessonOperationLogEntry } from "@/types";
 import { transferIssueLabels, type TransferSlotPreview } from "@/lib/admin/enrollment-transfer";
+import { useUrlTabState } from "@/hooks/useUrlTabState";
 
 interface TeacherOption {
   id: string;
@@ -55,7 +56,8 @@ interface BulkEnrollmentRow {
   upcomingLessons: { id: string; scheduledAt: string }[];
 }
 
-type OperationsTab = "schedule" | "bulk";
+const OPERATIONS_TABS = ["schedule", "bulk"] as const;
+type OperationsTab = (typeof OPERATIONS_TABS)[number];
 
 const MODE_OPTIONS: {
   id: OperationsTab;
@@ -81,7 +83,7 @@ const SELECT_CLASS =
   "h-11 w-full appearance-none rounded-xl border-2 border-gray-200 bg-white pl-3 pr-10 text-sm font-medium text-ink shadow-sm transition-colors hover:border-violet-300 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-60";
 
 export function AdminOperationsCenter() {
-  const [tab, setTab] = useState<OperationsTab>("schedule");
+  const [tab, setTab] = useUrlTabState(OPERATIONS_TABS, "schedule");
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [teachers, setTeachers] = useState<TeacherOption[]>([]);
   const [loading, setLoading] = useState(true);

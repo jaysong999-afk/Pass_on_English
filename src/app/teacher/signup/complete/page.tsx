@@ -36,7 +36,7 @@ export default function TeacherSignupCompletePage() {
             <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
               <p className="font-semibold">What happens next?</p>
               <ul className="mt-2 list-inside list-disc space-y-1 text-emerald-800/90">
-                <li>Admin reviews your profile and documents</li>
+                <li>Admin reviews your registration details and profile</li>
                 <li>You will receive an email when approved</li>
                 <li>Then you can sign in and set up your teaching schedule</li>
               </ul>

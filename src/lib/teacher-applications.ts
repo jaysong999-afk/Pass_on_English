@@ -1,13 +1,19 @@
 import type { TeacherApplication, TeacherSignupInput } from "@/types";
 
 export type TeacherApplicationSubmitResult =
-  | { ok: true; application: TeacherApplication }
+  | {
+      ok: true;
+      application: TeacherApplication;
+      emailConfirmationRequired: boolean;
+      next: string;
+    }
   | { ok: false; error: string };
 
 const ERROR_MESSAGES: Record<string, string> = {
   missing_fields: "Please fill in all required fields.",
   password_too_short: "Password must be at least 8 characters.",
   email_already_registered: "An account with this email already exists. Try signing in instead.",
+  email_confirmation_required: "Please confirm your email, then sign in to continue your profile.",
   signup_rate_limited: "Too many signup attempts. Please wait a minute and try again.",
   application_create_failed: "Could not save your application. Please try again.",
   profile_update_failed: "Could not complete registration. Please try again.",
@@ -40,7 +46,12 @@ export async function submitTeacherApplication(
     body: JSON.stringify(input),
   });
 
-  const data = (await res.json()) as { application?: TeacherApplication; error?: string };
+  const data = (await res.json()) as {
+    application?: TeacherApplication;
+    emailConfirmationRequired?: boolean;
+    next?: string;
+    error?: string;
+  };
 
   if (!res.ok) {
     return { ok: false, error: data.error ?? "signup_failed" };
@@ -50,7 +61,12 @@ export async function submitTeacherApplication(
     return { ok: false, error: "signup_failed" };
   }
 
-  return { ok: true, application: data.application };
+  return {
+    ok: true,
+    application: data.application,
+    emailConfirmationRequired: Boolean(data.emailConfirmationRequired),
+    next: data.next ?? "/teacher/onboarding",
+  };
 }
 
 /** Client fetch helper — fetch single application (requires teacher session) */

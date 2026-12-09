@@ -798,16 +798,19 @@ async function main() {
     return { status, note: `teacherId=${json.application.teacherId}` };
   });
 
-  await test("POST /api/auth/login teacher_not_active before admin approve", async () => {
+  await test("POST /api/auth/login resumes onboarding before admin approve", async () => {
     const { status, json } = await api("/api/auth/login", {
       method: "POST",
       body: { email: newTeacherEmail, password: newTeacherPassword, role: "teacher" },
     });
-    if (status !== 403) throw new Error(`expected 403, got ${status}`);
-    if (json.error !== "teacher_not_active") {
-      throw new Error(`expected teacher_not_active, got ${json.error}`);
+    if (status !== 200) throw new Error(`expected 200, got ${status}`);
+    if (json.next !== "/teacher/onboarding") {
+      throw new Error(`expected onboarding destination, got ${json.next}`);
     }
-    return { status, note: json.error };
+    if (json.teacherOnboardingStage !== "approval_pending") {
+      throw new Error(`expected approval_pending, got ${json.teacherOnboardingStage}`);
+    }
+    return { status, note: json.teacherOnboardingStage };
   });
 
   await test("PATCH /api/admin/reviews teacher_signup approve", async () => {

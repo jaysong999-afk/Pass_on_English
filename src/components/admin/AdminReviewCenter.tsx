@@ -11,6 +11,7 @@ import {
   Wallet,
   AlertTriangle,
   ArrowRight,
+  Mail,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -34,8 +35,10 @@ import {
   ReviewLogSection,
   ReviewQueueCard,
 } from "@/components/admin/reviews/ReviewSectionCards";
+import { useUrlTabState } from "@/hooks/useUrlTabState";
 
-type ReviewTab = "reschedule" | "teacher" | "student" | "payment";
+const REVIEW_TABS = ["reschedule", "teacher", "student", "payment"] as const;
+type ReviewTab = (typeof REVIEW_TABS)[number];
 
 const TAB_META: { id: ReviewTab; label: string; icon: typeof RefreshCw }[] = [
   { id: "reschedule", label: "수업 시간 변경", icon: CalendarClock },
@@ -45,9 +48,10 @@ const TAB_META: { id: ReviewTab; label: string; icon: typeof RefreshCw }[] = [
 ];
 
 export function AdminReviewCenter() {
-  const [tab, setTab] = useState<ReviewTab>("reschedule");
+  const [tab, setTab] = useUrlTabState(REVIEW_TABS, "reschedule");
   const [actingKey, setActingKey] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [rescheduleFilter, setRescheduleFilter] = useState<RescheduleFilter>("all");
   const { snapshot, setSnapshot, loading, counts, rescheduleRows, load } =
     useAdminReviewCenter(rescheduleFilter);
@@ -62,6 +66,7 @@ export function AdminReviewCenter() {
     const key = `${input.category}:${input.action}:${input.targetId}`;
     setActingKey(key);
     setActionError(null);
+    setActionNotice(null);
     try {
       const res = await fetch("/api/admin/reviews", {
         method: "PATCH",
@@ -88,11 +93,41 @@ export function AdminReviewCenter() {
     }
   };
 
+  const resendTeacherConfirmation = async (applicationId: string) => {
+    const key = `teacher_signup:resend:${applicationId}`;
+    setActingKey(key);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const response = await fetch(
+        `/api/admin/teacher-applications/${encodeURIComponent(applicationId)}/resend-confirmation`,
+        { method: "POST" }
+      );
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        setActionError(
+          data.error === "resend_rate_limited"
+            ? "잠시 후 다시 전송해 주세요. 이메일 발송 요청 한도에 도달했습니다."
+            : "확인 이메일을 전송하지 못했습니다."
+        );
+        return;
+      }
+      setActionNotice("가입 이메일 확인 링크를 다시 전송했습니다.");
+    } finally {
+      setActingKey(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {actionError && (
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {actionError}
+        </p>
+      )}
+      {actionNotice && (
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          {actionNotice}
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -227,7 +262,7 @@ export function AdminReviewCenter() {
                       승인 대기
                     </Badge>
                     <Badge variant={profileReady ? "success" : "secondary"} className="text-[10px]">
-                      {profileReady ? "프로필 완료" : "프로필 미완료"}
+                      {profileReady ? "승인 검토 가능" : "프로필 작성 필요"}
                     </Badge>
                   </div>
                   <dl className="grid gap-1 text-xs text-gray-600 sm:grid-cols-2">
@@ -247,6 +282,9 @@ export function AdminReviewCenter() {
                     </div>
                   </dl>
                   <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href={`/admin/teachers/applications/${app.id}`}>상세 정보</Link>
+                    </Button>
                     <Button
                       size="sm"
                       className="gap-1 bg-emerald-600 hover:bg-emerald-700"
@@ -283,6 +321,18 @@ export function AdminReviewCenter() {
                       <X className="h-3.5 w-3.5" />
                       거절
                     </Button>
+                    {!profileReady && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1"
+                        disabled={actingKey === `teacher_signup:resend:${app.id}`}
+                        onClick={() => void resendTeacherConfirmation(app.id)}
+                      >
+                        <Mail className="h-3.5 w-3.5" />
+                        확인 이메일 재전송
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
