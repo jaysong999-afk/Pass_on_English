@@ -99,6 +99,8 @@
 /[locale]/teachers          → 선생님 소개 (공개 프로필 요약)
 /[locale]/signup            → 학생 회원가입
 /[locale]/login             → 학생 로그인
+/[locale]/forgot-password   → 학생 가입 이메일 안내·비밀번호 재설정 메일 요청
+/[locale]/reset-password    → 학생 비밀번호 재설정 링크 처리
 /[locale]/about             → 서비스 소개
 /[locale]/privacy           → 개인정보 처리방침
 /[locale]/terms             → 이용약관
@@ -107,6 +109,8 @@
 /student/*                  → 학생 포털 (인증 필요, ko/zh-CN)
 
 /teacher/login              → ★ 선생님 전용 로그인 (랜딩 UI 없음)
+/teacher/forgot-password    → 선생님 가입 이메일 안내·비밀번호 재설정 메일 요청
+/teacher/reset-password     → 선생님 비밀번호 재설정 링크 처리
 /teacher                    → My Lessons (구 Dashboard)
 /teacher/lessons/[id]       → 수업 상세 (교재·Special Notes 편집)
 /teacher/lessons/[id]/feedback → 피드백 작성 (progressPages 포함)
@@ -151,7 +155,9 @@
 | UI | Emerald 테마, 영어 고정, AppShell **미적용** |
 | 노출 금지 | 랜딩 헤더/푸터, 요금제, 마케팅 CTA |
 | 로그인 후 | `/teacher` 대시보드 |
-| 하단 링크 | 학생 로그인(`/ko/login`) 안내만 |
+| 하단 링크 | 비밀번호 찾기, 신규 강사 신청, 학생 로그인(`/ko/login`) 안내 |
+
+학생·선생님 비밀번호 찾기는 등록 여부를 구분하지 않는 중립 응답을 사용한다. 가입 이메일 찾기는 개인정보 자동 조회 없이 `passonlearning@gmail.com` 관리자 문의로 안내한다. 복구 링크에서 비밀번호를 바꾸면 다른 기기의 세션도 종료한다.
 
 #### 관리자 (`/admin/login`)
 

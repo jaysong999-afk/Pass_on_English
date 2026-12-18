@@ -102,6 +102,14 @@ export default function LoginPage() {
               <Button type="submit" className="h-11 w-full" disabled={submitting}>
                 {submitting ? t("loggingIn") : t("login")}
               </Button>
+              <p className="text-center text-sm">
+                <Link
+                  href={`/${locale}/forgot-password`}
+                  className="font-semibold text-brand-600 hover:underline"
+                >
+                  {t("findAccount")}
+                </Link>
+              </p>
               <p className="text-center text-sm text-gray-500">
                 {t("noAccount")}{" "}
                 <Link

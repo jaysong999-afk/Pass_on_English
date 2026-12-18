@@ -3,7 +3,7 @@
 > 이 문서는 AI와 개발자가 작업을 시작할 때 가장 먼저 확인해야 하는 프로젝트의 단일 진실 공급원(SSOT)이다.
 > 다른 문서·대화·주석·과거 배포 기록이 이 문서와 충돌하면 이 문서를 우선한다. 충돌을 발견하면 추측하지 말고 사실을 재검증한 뒤 이 문서도 함께 갱신한다.
 
-최종 검증일: 2026-12-09 (migration 058 및 강사 온보딩·관리자 탐색 릴리스 `6bceaed` 운영 배포·HTTPS 검증 완료)
+최종 검증일: 2026-12-18 (Resend 발송 도메인·Supabase Auth SMTP/운영 URL 설정 완료, 학생·강사 계정 복구 앱은 로컬 검증 중)
 기준 브랜치: `main`
 검증된 운영 기준 커밋: `6bceaed` (`fix: restore teacher onboarding and admin navigation`)
 
@@ -130,6 +130,8 @@ rg -n "yldtimpsgumheiahcwwi" src scripts deploy supabase .github
 실행 컨테이너 키와 환경파일 일치, 키 쌍 정상, 실제 HTTPS 브라우저 코드의 공개키 포함 및 비밀키 비노출을 확인했다.
 
 2026-10-19 관리자 보안 비밀값 등록: 기존 운영 환경파일을 `.env.production.bak-admin-security-20261019T125717Z`로 백업하고 `ADMIN_SECURITY_EVENT_HMAC_KEY`, `ADMIN_MFA_SESSION_SECRET`, `ADMIN_MFA_MAX_AGE_DAYS=7`을 등록했다. 두 파일은 소유자 전용 `600` 권한이며 원문은 출력·문서화하지 않았다. 준비 기간에는 `ADMIN_MFA_MODE=optional`을 사용했고, 두 관리자 모두 TOTP 등록·재로그인을 마친 뒤 2026-10-21 `required`로 전환했다.
+
+2026-12-18 계정 복구 메일 설정: Resend에서 `auth.passonenglish.com` 발송 도메인의 DNS 검증을 완료하고 도메인 제한 Sending API key를 Supabase Auth Custom SMTP에 등록했다. 발신자는 `PassOn English <no-reply@auth.passonenglish.com>`, SMTP는 Resend의 TLS 포트 465를 사용한다. Supabase Auth Site URL은 `https://passonenglish.com`, 허용 Redirect URL은 `https://passonenglish.com/auth/callback`으로 정정했다. API key 원문은 Git·문서·로컬 환경파일에 저장하지 않는다. 학생·강사 비밀번호 복구 앱 코드는 별도 배포 전까지 운영 이미지 `6bceaed`에 포함되지 않는다.
 
 필수 운영 변수:
 

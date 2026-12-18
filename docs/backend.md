@@ -79,7 +79,7 @@
 |------|-----------|------|
 | Zoom / VOOV / 화상 SDK | 학생·교사 복수 선호와 매칭은 구현; 외부 SDK·미팅 생성 없음 |
 | PG·카드·위챗페이 | 입금 **신고** + 관리자 **수동 확인**만 | |
-| SMS OTP | 없음 | 이메일 Auth만 (연동 전) |
+| SMS OTP | 없음 | Supabase 이메일 Auth + Resend Custom SMTP 사용 |
 | 채팅 Realtime | ✅ (migration 006) | `useChatRealtime` — `chat_messages` INSERT |
 | Web Push | subscribe ✅ · VAPID `/api/push/send` ✅ · SW `/public/sw.js` | CRON_SECRET · VAPID env |
 | **인앱 알림** | `/api/notifications` ✅ | GET·PATCH·click tracking |
@@ -131,6 +131,7 @@
 |------|------|
 | 로그인 API | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session` |
 | OAuth callback | `GET /auth/callback` (`src/app/auth/callback/route.ts`) |
+| 비밀번호 복구 | Supabase `resetPasswordForEmail` → `/auth/callback` PKCE 교환 → 역할별 reset 화면; 15분 HttpOnly 복구 표식, 완료 후 전 세션 로그아웃 |
 | Middleware | `src/middleware.ts` — Supabase 세션 refresh + `/teacher/*`, `/admin/*` role 가드 |
 | Auth lib | `src/lib/auth/` — `session.ts`, `api-guard.ts`, `errors.ts`, `constants.ts` |
 | Demo 계정 | `demo-student@example.org`, `demo-teacher@example.org`, `demo-admin@example.org` / `DemoPass123!` (migration 016, 020) |

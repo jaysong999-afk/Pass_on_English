@@ -125,6 +125,14 @@ export default function TeacherLoginPage() {
               >
                 {submitting ? "Signing in…" : "Sign In"}
               </Button>
+              <p className="text-center text-sm">
+                <Link
+                  href="/teacher/forgot-password"
+                  className="font-semibold text-emerald-700 hover:underline"
+                >
+                  Forgot your registered email or password?
+                </Link>
+              </p>
               <p className="pt-2 text-center text-sm text-gray-500">
                 New teacher?{" "}
                 <Link href="/teacher/signup" className="font-semibold text-emerald-700 hover:underline">

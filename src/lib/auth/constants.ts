@@ -4,6 +4,8 @@ import { isValidLocale } from "@/lib/i18n/config";
 export const AUTH_PUBLIC_PAGE_PREFIXES = [
   "/teacher/login",
   "/teacher/signup",
+  "/teacher/forgot-password",
+  "/teacher/reset-password",
   "/admin/login",
   "/auth/callback",
 ] as const;
@@ -24,7 +26,7 @@ export function isPublicPagePath(pathname: string): boolean {
     return true;
   }
 
-  if (/^\/[^/]+\/(login|signup)$/.test(pathname)) {
+  if (/^\/[^/]+\/(login|signup|forgot-password|reset-password)$/.test(pathname)) {
     return true;
   }
 
@@ -62,6 +64,13 @@ export function isPublicApiPath(pathname: string, method: string): boolean {
   }
 
   if (pathname === "/api/auth/session" && isReadMethod) {
+    return true;
+  }
+
+  if (
+    pathname === "/api/auth/password-recovery" &&
+    (method === "GET" || method === "POST" || method === "DELETE")
+  ) {
     return true;
   }
 
@@ -115,7 +124,7 @@ export function isPublicApiPath(pathname: string, method: string): boolean {
 }
 
 export function requiredRoleForPage(pathname: string): UserRole | null {
-  if (pathname.startsWith("/teacher") && !pathname.startsWith("/teacher/login") && !pathname.startsWith("/teacher/signup")) {
+  if (pathname.startsWith("/teacher") && !isPublicPagePath(pathname)) {
     return "teacher";
   }
 

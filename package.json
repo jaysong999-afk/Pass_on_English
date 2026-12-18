@@ -19,6 +19,7 @@
     "test:api": "node scripts/test-api.mjs",
     "test:auth": "node scripts/test-api-auth.mjs",
     "test:auth:login-errors": "node --experimental-strip-types scripts/test-auth-login-classification.mjs",
+    "test:auth:password-recovery": "node scripts/test-password-recovery-boundaries.mjs",
     "test:auth:signup": "node scripts/test-signup-auth-boundaries.mjs",
     "test:auth:default-deny": "node scripts/test-api-default-deny.mjs",
     "test:auth:teacher-profile": "node scripts/test-teacher-profile-auth.mjs",
