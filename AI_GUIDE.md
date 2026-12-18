@@ -3,9 +3,9 @@
 > 이 문서는 AI와 개발자가 작업을 시작할 때 가장 먼저 확인해야 하는 프로젝트의 단일 진실 공급원(SSOT)이다.
 > 다른 문서·대화·주석·과거 배포 기록이 이 문서와 충돌하면 이 문서를 우선한다. 충돌을 발견하면 추측하지 말고 사실을 재검증한 뒤 이 문서도 함께 갱신한다.
 
-최종 검증일: 2026-12-18 (Resend 발송 도메인·Supabase Auth SMTP/운영 URL 설정 완료, 학생·강사 계정 복구 앱은 로컬 검증 중)
+최종 검증일: 2026-12-18 (학생·강사 계정 복구 릴리스 `b3a6e88` 운영 배포·HTTPS 검증 완료)
 기준 브랜치: `main`
-검증된 운영 기준 커밋: `6bceaed` (`fix: restore teacher onboarding and admin navigation`)
+검증된 운영 기준 커밋: `b3a6e88` (`feat: add student and teacher password recovery`)
 
 ## 1. 절대 혼동하면 안 되는 운영 정보
 
@@ -23,7 +23,7 @@
 | 운영 배포 방식 | Docker Compose (`app`, `cron`, `nginx`) |
 | 서버 릴리스 경로 | `/opt/pass-on-english/releases/<git-short-sha>/deploy/tencent-lighthouse` |
 | DB migration 최신 기준 | `058_teacher_onboarding_lifecycle.sql` — 2026-12-09 싱가포르 운영 DB 단독 적용·컬럼/인덱스/RLS/RPC 권한/신청자 백필 검증 완료 |
-| 현재 운영 이미지 / 릴리스 | `pass-on-english:6bceaed` / `/opt/pass-on-english/releases/6bceaed` |
+| 현재 운영 이미지 / 릴리스 | `pass-on-english:b3a6e88` / `/opt/pass-on-english/releases/b3a6e88` |
 | 남은 검증 | 실제 기기의 재부팅 후 로그인 유지와 설치·권한 허용·양방향 Push 수신, 승인된 운영 수강 이관·환불의 실기기·실데이터 확인 필요 |
 
 ### 금지된 연결
@@ -126,12 +126,12 @@ rg -n "yldtimpsgumheiahcwwi" src scripts deploy supabase .github
 해당 릴리스 `.env.production`에 로컬 공개키·비밀키 두 항목만 등록했다. 키 쌍 정상 및 로컬/서버 파일 일치 확인.
 기존 `VAPID_SUBJECT`와 Supabase 설정은 보존했고 원본은 동일 디렉터리의 `.env.production.pre-vapid-*`로 백업했다(두 파일 모두 600).
 이후 사용자 승인으로 `35bb954` 새 릴리스에 환경파일을 복사하고 이미지 태그만 바꿔 새 이미지를 빌드·배포했다.
-현재 환경파일은 `/opt/pass-on-english/releases/6bceaed/deploy/tencent-lighthouse/.env.production`이다.
+현재 환경파일은 `/opt/pass-on-english/releases/b3a6e88/deploy/tencent-lighthouse/.env.production`이다.
 실행 컨테이너 키와 환경파일 일치, 키 쌍 정상, 실제 HTTPS 브라우저 코드의 공개키 포함 및 비밀키 비노출을 확인했다.
 
 2026-10-19 관리자 보안 비밀값 등록: 기존 운영 환경파일을 `.env.production.bak-admin-security-20261019T125717Z`로 백업하고 `ADMIN_SECURITY_EVENT_HMAC_KEY`, `ADMIN_MFA_SESSION_SECRET`, `ADMIN_MFA_MAX_AGE_DAYS=7`을 등록했다. 두 파일은 소유자 전용 `600` 권한이며 원문은 출력·문서화하지 않았다. 준비 기간에는 `ADMIN_MFA_MODE=optional`을 사용했고, 두 관리자 모두 TOTP 등록·재로그인을 마친 뒤 2026-10-21 `required`로 전환했다.
 
-2026-12-18 계정 복구 메일 설정: Resend에서 `auth.passonenglish.com` 발송 도메인의 DNS 검증을 완료하고 도메인 제한 Sending API key를 Supabase Auth Custom SMTP에 등록했다. 발신자는 `PassOn English <no-reply@auth.passonenglish.com>`, SMTP는 Resend의 TLS 포트 465를 사용한다. Supabase Auth Site URL은 `https://passonenglish.com`, 허용 Redirect URL은 `https://passonenglish.com/auth/callback`으로 정정했다. API key 원문은 Git·문서·로컬 환경파일에 저장하지 않는다. 학생·강사 비밀번호 복구 앱 코드는 별도 배포 전까지 운영 이미지 `6bceaed`에 포함되지 않는다.
+2026-12-18 계정 복구 메일 설정: Resend에서 `auth.passonenglish.com` 발송 도메인의 DNS 검증을 완료하고 도메인 제한 Sending API key를 Supabase Auth Custom SMTP에 등록했다. 발신자는 `PassOn English <no-reply@auth.passonenglish.com>`, SMTP는 Resend의 TLS 포트 465를 사용한다. Supabase Auth Site URL은 `https://passonenglish.com`, 허용 Redirect URL은 `https://passonenglish.com/auth/callback`으로 정정했다. API key 원문은 Git·문서·로컬 환경파일에 저장하지 않는다. 학생·강사 비밀번호 복구 앱은 운영 이미지 `b3a6e88`부터 활성화됐다.
 
 필수 운영 변수:
 
@@ -310,6 +310,15 @@ https://passonenglish.com/api/health     → 200
 - 2GB 호스트에서 CPU 1코어·RAM 1200MB·메모리+스왑 2GB 제한 BuildKit으로 production build와 정적 페이지 93개 생성을 통과했다. 격리 후보 컨테이너에서 주요 화면 200, 강사 온보딩 비로그인 307, 신규 강사/관리자 API 익명 401을 확인한 뒤 app→cron→nginx 순서로 전환했다.
 - 운영 app·cron·nginx는 모두 릴리스 `6bceaed`, 재시작 0이고 app은 healthy다. 외부 `/ko`, `/zh-CN`, `/ko/signup`, `/admin/login`, `/teacher/login`, `/api/health`, manifest, Service Worker는 모두 HTTPS 200이며 HTTP는 HTTPS로 301 리다이렉트된다. cron 두 작업은 2회 연속 `failed: 0`, 배포 후 Nginx 5xx는 0건이다.
 - 기존 `f41fe05` 이미지와 릴리스는 즉시 롤백용으로 보존했다. 4주 전 중지된 실패 BuildKit 빌더만 제거해 디스크 사용률을 85%에서 빌드 후 64%로 낮췄으며 앱 이미지·운영 데이터는 삭제하지 않았다.
+
+2026-12-18 학생·강사 계정 복구 배포 검증:
+
+- 커밋 `b3a6e88`을 `origin/main`에 푸시하고 `/opt/pass-on-english/releases/b3a6e88`에 배포했다. 기존 `6bceaed` 운영 환경파일을 서버 내부에서 복사하고 이미지 태그만 변경했으며 싱가포르 Supabase URL, 운영 앱 URL, `ADMIN_MFA_MODE=required`를 값 노출 없이 확인했다.
+- Resend `auth.passonenglish.com` 발송 도메인과 Supabase Auth Custom SMTP·Site URL·`/auth/callback` 허용 URL 설정을 유지했다. DB migration이나 애플리케이션 환경변수 추가는 없다.
+- 로컬 TypeScript, 계정 복구 경계, 회원가입 회귀 검사와 production build 96개 경로를 통과했다. 2GB 호스트에서는 CPU 1코어·RAM 1200MB·메모리+스왑 2GB 제한 BuildKit으로 이미지 `pass-on-english:b3a6e88`(`sha256:c46f7c1ca17374539145e10966ca7fa49af7ebfbe9885322414c1f71cae58abb`)를 생성했다.
+- 격리 후보에서 한·중·강사 로그인·비밀번호 찾기·재설정 화면 200, 복구 목적지 검증 400/200, Secure·HttpOnly·SameSite=Lax 쿠키, 미분류 API 401과 싱가포르 Supabase 런타임을 확인한 뒤 app→cron→nginx 순서로 전환했다.
+- 운영 app은 healthy·재시작 0이고 외부 주요 HTTPS/PWA 경로 200, HTTP→HTTPS 301, 관리자 익명 화면 307, 관리자·미분류 API 401을 확인했다. cron 두 작업은 2회 연속 `failed: 0`, 배포 후 app 오류와 Nginx 5xx는 0건이다. 이전 `6bceaed` 이미지와 릴리스는 즉시 롤백용으로 보존했다.
+- 실제 메일 수신·PKCE 링크·비밀번호 변경·기존 세션 종료의 종단간 검증은 승인된 학생·강사 테스트 계정으로 사용자가 수행한다.
 
 ## 7. 테스트 기준
 
