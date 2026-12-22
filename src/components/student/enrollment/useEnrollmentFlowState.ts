@@ -23,6 +23,7 @@ interface EnrollmentFlowStateInput {
   teachers: Teacher[];
   enrollment?: StudentEnrollment;
   studentFallback: string;
+  loadSelectedTeacherSlots: boolean;
 }
 
 export function useEnrollmentFlowState({
@@ -30,6 +31,7 @@ export function useEnrollmentFlowState({
   teachers,
   enrollment,
   studentFallback,
+  loadSelectedTeacherSlots,
 }: EnrollmentFlowStateInput) {
   const { activeLearner, account } = useActiveLearner();
   const [profile, setProfile] = useState<StudentProfileSummary | null>(null);
@@ -105,7 +107,11 @@ export function useEnrollmentFlowState({
     compatibleTeachers,
     selectedPlan?.scheduleDays,
     selectedPlan?.sessionMinutes ?? 20,
-    selectedTeacher?.id ?? null
+    selectedTeacher?.id ?? null,
+    {
+      enabled: mode === "new",
+      loadSelectedSlots: mode === "new" && loadSelectedTeacherSlots,
+    }
   );
   const selectedSlot =
     availability.openSlots.find((slot) => slot.id === selectedSlotId) ?? null;

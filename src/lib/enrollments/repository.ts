@@ -290,7 +290,11 @@ async function fetchEnrollmentRows(): Promise<EnrollmentRow[]> {
 
 async function fetchPaymentRows(): Promise<PaymentRow[]> {
   const supabase = createBootstrapDbClient();
-  const { data, error } = await supabase.from("payments").select("*");
+  const { data, error } = await supabase
+    .from("payments")
+    .select(
+      "id, enrollment_id, student_id, amount, currency, status, depositor_name, reported_at, confirmed_at, created_at"
+    );
   if (error) {
     throw new Error(`payments_fetch_failed: ${error.message}`);
   }

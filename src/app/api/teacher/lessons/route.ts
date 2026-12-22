@@ -19,7 +19,7 @@ import { listStudentLessonsInDb } from "@/lib/lessons/repository";
 import { getEnrollmentById } from "@/lib/enrollments/repository";
 import { listNotificationsForUserInDb } from "@/lib/notifications/repository";
 import { TEACHER_LESSON_ASSIGNMENT_KIND } from "@/lib/notifications/teacher-lesson-assignment";
-import type { CoursePurpose, Lesson } from "@/types";
+import type { Lesson } from "@/types";
 
 function mapWithContext(lesson: Lesson) {
   const display = buildLessonDisplayContext(lesson);
@@ -49,14 +49,11 @@ async function hubPayload(teacherId: string, userId: string, timeZone: string) {
     }
     const display = buildLessonDisplayContext(lesson);
     if (!display) return [];
-    const purposes = Array.isArray(notification.payload.purposes)
-      ? notification.payload.purposes.filter((purpose): purpose is CoursePurpose => typeof purpose === "string")
-      : [];
     return [{
       notificationId: notification.id,
       lesson,
       display,
-      purposes,
+      purposes: display.purposes,
       createdAt: notification.createdAt,
     }];
   });

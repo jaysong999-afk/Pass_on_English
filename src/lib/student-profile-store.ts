@@ -19,6 +19,7 @@ export interface StudentProfile {
   phone: string;
   englishLevel?: CefrLevel;
   purposes?: CoursePurpose[];
+  interestsHobbies?: string;
   surveyNotes?: string;
   trialUsed: boolean;
   trialScheduledAt?: string;
@@ -42,6 +43,7 @@ export function learnerToLegacyProfile(learner = getActiveLearner()): StudentPro
     phone: account.phone,
     englishLevel: learner.englishLevel,
     purposes: learner.purposes ? [...learner.purposes] : undefined,
+    interestsHobbies: learner.interestsHobbies,
     surveyNotes: learner.surveyNotes,
     trialUsed: learner.trialUsed,
     trialScheduledAt: learner.trialScheduledAt,

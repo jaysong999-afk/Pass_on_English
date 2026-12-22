@@ -8,6 +8,7 @@ const enrollmentComponent = read("src/components/student/EnrollmentFlow.tsx");
 const enrollmentState = read(
   "src/components/student/enrollment/useEnrollmentFlowState.ts"
 );
+const teacherSlotsHook = read("src/hooks/useTeacherOpenSlots.ts");
 if (!enrollmentComponent.includes("useEnrollmentFlowState")) {
   throw new Error("EnrollmentFlow does not delegate flow state");
 }
@@ -24,6 +25,42 @@ for (const responsibility of [
   }
 }
 console.log("PASS enrollment orchestration is separated from rendering");
+
+for (const behavior of [
+  "loadSelectedTeacherSlots: step >= 3",
+  "showClosedTeachers",
+  'role="radiogroup"',
+  "safe-area-inset-bottom",
+]) {
+  if (!enrollmentComponent.includes(behavior)) {
+    throw new Error(`Enrollment teacher UX is missing ${behavior}`);
+  }
+}
+for (const behavior of [
+  "loadSelectedSlots",
+  "summaryCacheRef",
+  "slotCacheRef",
+  "new AbortController()",
+]) {
+  if (!teacherSlotsHook.includes(behavior)) {
+    throw new Error(`Teacher availability loading is missing ${behavior}`);
+  }
+}
+const enrollmentKo = JSON.parse(read("messages/student-portal.ko.json"));
+const enrollmentZh = JSON.parse(read("messages/student-portal.zh-CN.json"));
+for (const messages of [enrollmentKo, enrollmentZh]) {
+  for (const key of [
+    "showClosedTeachers",
+    "teacherSelectionPrompt",
+    "teacherLoadError",
+    "slotLoadError",
+  ]) {
+    if (!messages.studentPortal?.enrollment?.[key]) {
+      throw new Error(`Enrollment locale is missing ${key}`);
+    }
+  }
+}
+console.log("PASS enrollment teacher selection stays accessible and loads detail on demand");
 
 const reviewComponent = read("src/components/admin/AdminReviewCenter.tsx");
 const reviewState = read("src/components/admin/reviews/useAdminReviewCenter.ts");

@@ -419,6 +419,10 @@ export function AdminReviewCenter() {
                       {reg.purposes?.length ? formatCoursePurposes(reg.purposes) : "—"}
                     </div>
                     <div className="sm:col-span-2">
+                      <span className="font-medium">관심사·흥미·취미:</span>{" "}
+                      {reg.interestsHobbies || "—"}
+                    </div>
+                    <div className="sm:col-span-2">
                       <span className="font-medium">기타 메모:</span> {reg.surveyNotes || "—"}
                     </div>
                     <div>

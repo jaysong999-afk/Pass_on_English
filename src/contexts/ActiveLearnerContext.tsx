@@ -20,6 +20,7 @@ interface AccountContextValue {
   activeLearnerId: string | null;
   loading: boolean;
   refresh: () => Promise<void>;
+  syncSession: (session: AccountSession, activeLearner: Learner) => void;
   switchLearner: (learnerId: string) => Promise<boolean>;
 }
 
@@ -32,21 +33,25 @@ export function ActiveLearnerProvider({ children }: { children: ReactNode }) {
   const [activeLearnerId, setActiveLearnerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const syncSession = useCallback((session: AccountSession, learner: Learner) => {
+    setAccount(session.account);
+    setLearners(session.learners);
+    setActiveLearner(learner);
+    setActiveLearnerId(session.activeLearnerId);
+  }, []);
+
   const refresh = useCallback(async () => {
     try {
       const data = await apiRequest<AccountSession & { activeLearner: Learner }>(
         "/api/student/account"
       );
-      setAccount(data.account);
-      setLearners(data.learners);
-      setActiveLearner(data.activeLearner);
-      setActiveLearnerId(data.activeLearnerId);
+      syncSession(data, data.activeLearner);
     } catch {
       /* ignore */
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [syncSession]);
 
   useEffect(() => {
     void refresh();
@@ -61,12 +66,10 @@ export function ActiveLearnerProvider({ children }: { children: ReactNode }) {
       });
       if (!res.ok) return false;
       const data = await res.json();
-      setActiveLearner(data.activeLearner);
-      setActiveLearnerId(data.activeLearner.id);
-      setLearners(data.session.learners);
+      syncSession(data.session, data.activeLearner);
       return true;
     },
-    []
+    [syncSession]
   );
 
   const value = useMemo(
@@ -77,9 +80,10 @@ export function ActiveLearnerProvider({ children }: { children: ReactNode }) {
       activeLearnerId,
       loading,
       refresh,
+      syncSession,
       switchLearner,
     }),
-    [account, learners, activeLearner, activeLearnerId, loading, refresh, switchLearner]
+    [account, learners, activeLearner, activeLearnerId, loading, refresh, syncSession, switchLearner]
   );
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;

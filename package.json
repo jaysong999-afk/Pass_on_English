@@ -52,6 +52,7 @@
     "test:reschedule-policy": "node scripts/test-reschedule-policy.mjs",
     "test:student-announcements": "node scripts/test-student-announcements.mjs",
     "test:student-settings": "node scripts/test-student-settings.mjs",
+    "test:student-interests": "node scripts/test-student-interests-boundaries.mjs",
     "seed:e2e": "node scripts/apply-e2e-seed.mjs",
     "apply:rls": "node scripts/apply-rls.mjs",
     "test:rls": "node scripts/test-rls.mjs",
@@ -60,6 +61,7 @@
     "test:admin-page-auth": "node scripts/test-admin-page-auth.mjs",
     "test:admin-security": "node scripts/test-admin-security-boundaries.mjs",
     "test:admin-navigation": "node scripts/test-admin-navigation-boundaries.mjs",
+    "test:admin-students": "node scripts/test-admin-student-overview-boundaries.mjs",
     "test:teacher-onboarding": "node --no-warnings --experimental-strip-types scripts/test-teacher-onboarding-lifecycle.mjs",
     "test:admin-security:qr": "node --no-warnings --experimental-strip-types scripts/test-totp-qr.mjs",
     "migrate:avatar-storage": "node --env-file=.env.local scripts/migrate-avatar-data-urls.mjs"

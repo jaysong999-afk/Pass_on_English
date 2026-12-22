@@ -20,12 +20,16 @@ export interface RegisterAccountInput {
   learnerDateOfBirth: string;
   learnerGender: StudentGender;
   videoPlatforms: VideoPlatform[];
+  purposes: CoursePurpose[];
+  interestsHobbies?: string | null;
 }
 
 export interface AddLearnerInput {
   fullName: string;
   englishName: string;
   dateOfBirth: string;
+  purposes: CoursePurpose[];
+  interestsHobbies?: string | null;
 }
 
 export interface LearnerSurveyInput {

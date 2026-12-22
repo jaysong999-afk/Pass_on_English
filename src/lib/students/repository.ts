@@ -127,7 +127,7 @@ export async function warmStudentDirectoryCache(): Promise<void> {
   const { data, error } = await supabase
     .from("students")
     .select(
-      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, onboarding_note, trial_used, is_active, created_at, video_platforms"
+      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, interests_hobbies, onboarding_note, trial_used, is_active, created_at, video_platforms"
     )
     .order("created_at", { ascending: true });
 
@@ -180,7 +180,7 @@ export async function getStudentDirectoryEntryInDb(
   const { data, error } = await supabase
     .from("students")
     .select(
-      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, onboarding_note, trial_used, is_active, created_at, video_platforms"
+      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, interests_hobbies, onboarding_note, trial_used, is_active, created_at, video_platforms"
     )
     .eq("id", studentId)
     .maybeSingle();

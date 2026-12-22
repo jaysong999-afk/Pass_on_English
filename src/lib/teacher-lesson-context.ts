@@ -1,4 +1,4 @@
-import type { Lesson, TeacherStudentContext } from "@/types";
+import type { CoursePurpose, Lesson, TeacherStudentContext } from "@/types";
 import { getStudentDirectoryEntry } from "@/lib/students/student-directory-store-sync";
 import { getFeedbacksByStudent } from "@/lib/learning-store-sync";
 import { getStudentDisplayName } from "@/lib/student-display-name";
@@ -12,6 +12,8 @@ export interface LessonDisplayContext {
   age: number | null;
   gender: import("@/types").StudentGender | null;
   englishLevel: string;
+  purposes: CoursePurpose[];
+  interestsHobbies: string | null;
   videoPlatform: TeacherStudentContext["videoPlatform"];
   textbook: string;
   textbookHistory: TeacherStudentContext["textbookHistory"];
@@ -61,6 +63,8 @@ export function buildLessonDisplayContext(lesson: Lesson): LessonDisplayContext 
     age: calcAge(student?.dateOfBirth),
     gender: student?.gender ?? null,
     englishLevel: student?.englishLevel ?? "—",
+    purposes: directoryEntry?.learner.purposes ?? [],
+    interestsHobbies: directoryEntry?.learner.interestsHobbies ?? null,
     videoPlatform,
     textbook: resolvedStudentContext.textbook,
     textbookHistory: resolvedStudentContext.textbookHistory,

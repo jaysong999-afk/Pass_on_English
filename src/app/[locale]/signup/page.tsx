@@ -9,11 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { AccountType, CountryCode, VideoPlatform, StudentGender } from "@/types";
+import type { AccountType, CountryCode, CoursePurpose, VideoPlatform, StudentGender } from "@/types";
 import { VideoPlatformSelector } from "@/components/shared/VideoPlatformSelector";
+import { CoursePurposeSelector } from "@/components/student/CoursePurposeSelector";
+import { StudentInterestsField } from "@/components/student/StudentInterestsField";
 import { studentPath } from "@/lib/student-paths";
 import { cn } from "@/lib/utils";
 import { isFreeTrialProgramEnabled } from "@/lib/free-trial-policy";
+import { MAX_COURSE_PURPOSES } from "@/lib/student-survey-labels";
+import { useStudentSurveyOptions } from "@/hooks/useStudentSurveyOptions";
 
 const selectClassName =
   "flex h-11 w-full rounded-xl border border-gray-300 bg-white px-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500";
@@ -23,6 +27,8 @@ export default function SignupPage() {
   const router = useRouter();
   const locale = (params.locale as string) ?? "ko";
   const t = useTranslations("studentPortal.auth");
+  const tSurvey = useTranslations("studentPortal.survey");
+  const { coursePurposes } = useStudentSurveyOptions();
   const freeTrialEnabled = isFreeTrialProgramEnabled();
 
   const [accountType, setAccountType] = useState<AccountType>("self");
@@ -39,6 +45,8 @@ export default function SignupPage() {
   const [phone, setPhone] = useState("");
   const [country, setCountry] = useState<CountryCode>("KR");
   const [videoPlatforms, setVideoPlatforms] = useState<VideoPlatform[]>(["ZOOM"]);
+  const [purposes, setPurposes] = useState<CoursePurpose[]>([]);
+  const [interestsHobbies, setInterestsHobbies] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -68,7 +76,11 @@ export default function SignupPage() {
       setError(t("learnerFieldsRequired"));
       return;
     }
-    if (videoPlatforms.length === 0) { setError(t("signupFailed")); return; }
+    if (videoPlatforms.length !== 1) { setError(t("signupFailed")); return; }
+    if (purposes.length === 0 || purposes.length > MAX_COURSE_PURPOSES) {
+      setError(tSurvey("errorPurposes"));
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -87,6 +99,8 @@ export default function SignupPage() {
           learnerDateOfBirth: effectiveLearnerDob,
           learnerGender,
           videoPlatforms,
+          purposes,
+          interestsHobbies,
         }),
       });
 
@@ -305,10 +319,29 @@ export default function SignupPage() {
                 </select>
               </div>
 
+              <CoursePurposeSelector
+                value={purposes}
+                onChange={setPurposes}
+                options={coursePurposes}
+                legend={tSurvey("purposes")}
+                hint={tSurvey("purposesHint")}
+              />
+
+              <StudentInterestsField
+                id="interestsHobbies"
+                value={interestsHobbies}
+                onChange={setInterestsHobbies}
+                label={tSurvey("interestsHobbies")}
+                hint={tSurvey("interestsHobbiesHint")}
+                placeholder={tSurvey("interestsHobbiesPlaceholder")}
+                privacyNotice={tSurvey("interestsHobbiesPrivacy")}
+              />
+
               <VideoPlatformSelector
                 value={videoPlatforms}
                 onChange={setVideoPlatforms}
                 language={locale === "zh-CN" ? "zh-CN" : "ko"}
+                selectionMode="single"
               />
 
               {error && <p className="text-sm text-red-600">{error}</p>}

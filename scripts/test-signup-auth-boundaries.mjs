@@ -21,6 +21,23 @@ const teacherRegistration = await readFile(
   new URL("../src/lib/teacher-applications/register-applicant.ts", import.meta.url),
   "utf8"
 );
+const [
+  studentAccountRoute,
+  accountRepository,
+  signupPage,
+  addLearnerPage,
+  addLearnerRoute,
+  onboardingPage,
+  purposeLabels,
+] = await Promise.all([
+  readFile(new URL("../src/app/api/student/account/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../src/lib/accounts/repository.ts", import.meta.url), "utf8"),
+  readFile(new URL("../src/app/[locale]/signup/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/app/[locale]/student/learners/new/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/app/api/student/learners/route.ts", import.meta.url), "utf8"),
+  readFile(new URL("../src/app/[locale]/student/onboarding/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../src/lib/student-survey-labels.ts", import.meta.url), "utf8"),
+]);
 
 assert.doesNotMatch(
   registrationSource,
@@ -91,6 +108,51 @@ assert.match(
   teacherRegistration,
   /ensurePrivilegedAuthProfile/,
   "teacher signup must ensure its Auth profile exists"
+);
+assert.match(
+  purposeLabels,
+  /MAX_COURSE_PURPOSES = 3/,
+  "student learning purposes must be capped at three selections"
+);
+assert.match(
+  signupPage,
+  /<CoursePurposeSelector/,
+  "student signup must render the learning-purpose selector"
+);
+assert.match(
+  signupPage,
+  /body: JSON\.stringify\(\{[\s\S]*purposes,[\s\S]*interestsHobbies,[\s\S]*\}\)/,
+  "student signup must submit learning purposes and interests"
+);
+assert.match(
+  studentAccountRoute,
+  /normalizeSelectableCoursePurposes\(body\.purposes\)/,
+  "student signup API must validate selectable learning purposes"
+);
+assert.match(
+  accountRepository,
+  /gender: input\.learnerGender,[\s\S]*purposes: input\.purposes/,
+  "student signup must persist learning purposes in the student row"
+);
+assert.match(
+  addLearnerPage,
+  /<CoursePurposeSelector/,
+  "guardian add-child flow must render the learning-purpose selector"
+);
+assert.match(
+  addLearnerPage,
+  /body: JSON\.stringify\(\{ fullName, englishName, dateOfBirth, purposes, interestsHobbies \}\)/,
+  "guardian add-child flow must submit learning purposes and interests"
+);
+assert.match(
+  addLearnerRoute,
+  /normalizeSelectableCoursePurposes\(body\.purposes\)/,
+  "guardian add-child API must validate learning purposes"
+);
+assert.match(
+  onboardingPage,
+  /activeLearner\.purposes[\s\S]*selectedPurposes/,
+  "onboarding must reuse signup purposes instead of requesting duplicate input"
 );
 
 console.log("Signup Auth boundaries verified.");

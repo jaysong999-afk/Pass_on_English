@@ -1,8 +1,18 @@
 import { NextResponse } from "next/server";
 import { ensureAccountSession, updateAccountProfile } from "@/lib/account-store";
-import type { CountryCode } from "@/types";
+import type { CountryCode, VideoPlatform } from "@/types";
+import { parseStudentInterests } from "@/lib/student-interests";
 
 const VALID_COUNTRIES: CountryCode[] = ["KR", "CN", "PH", "OTHER"];
+
+interface ParsedLearnerChange {
+  id: string;
+  englishName?: string;
+  videoPlatforms?: VideoPlatform[];
+  interestsHobbies?: string | null;
+  invalidPlatforms: boolean;
+  invalidInterests: boolean;
+}
 
 export async function PATCH(request: Request) {
   const current = await ensureAccountSession();
@@ -11,7 +21,7 @@ export async function PATCH(request: Request) {
   const body = await request.json().catch(() => null);
   const phone = String(body?.phone ?? current.account.phone).trim();
   const country = String(body?.country ?? current.account.country) as CountryCode;
-  const requestedLearners = Array.isArray(body?.learners) ? body.learners : [];
+  const requestedLearners: unknown[] = Array.isArray(body?.learners) ? body.learners : [];
   if (!phone) {
     return NextResponse.json({ error: "missing_fields" }, { status: 400 });
   }
@@ -20,24 +30,51 @@ export async function PATCH(request: Request) {
   }
 
   const ownedLearners = new Map(current.learners.map((learner) => [learner.id, learner]));
-  const parsedLearners = requestedLearners.map((item: unknown) => {
-      const value = item as { id?: unknown; englishName?: unknown; videoPlatforms?: unknown };
+  const parsedLearners: ParsedLearnerChange[] = requestedLearners.map((item: unknown) => {
+      const value = item as {
+        id?: unknown;
+        englishName?: unknown;
+        videoPlatforms?: unknown;
+        interestsHobbies?: unknown;
+      };
+      const hasInterests = Object.prototype.hasOwnProperty.call(value, "interestsHobbies");
+      const rawPlatforms = Array.isArray(value.videoPlatforms) ? value.videoPlatforms : undefined;
+      const interests = hasInterests
+        ? parseStudentInterests(value.interestsHobbies)
+        : { valid: true as const, value: null };
       return {
         id: String(value.id ?? ""),
         englishName: value.englishName == null ? undefined : String(value.englishName).trim(),
-        videoPlatforms: Array.isArray(value.videoPlatforms) ? value.videoPlatforms : undefined,
+        videoPlatforms: rawPlatforms
+          ? rawPlatforms.filter(
+              (platform): platform is VideoPlatform => platform === "ZOOM" || platform === "VOOV"
+            )
+          : undefined,
+        invalidPlatforms: Boolean(rawPlatforms?.some((platform) => platform !== "ZOOM" && platform !== "VOOV")),
+        interestsHobbies: hasInterests && interests.valid ? interests.value : undefined,
+        invalidInterests: hasInterests && !interests.valid,
       };
     });
-  if (parsedLearners.some((item: { id: string; englishName?: string; videoPlatforms?: unknown[] }) =>
-    !ownedLearners.has(item.id) || (item.englishName !== undefined && (!item.englishName || item.englishName.length > 80)) || (item.videoPlatforms !== undefined && (item.videoPlatforms.length === 0 || !item.videoPlatforms.every((platform: unknown) => platform === "ZOOM" || platform === "VOOV")))
+  if (parsedLearners.some((item) =>
+    !ownedLearners.has(item.id) || item.invalidInterests || item.invalidPlatforms || (item.englishName !== undefined && (!item.englishName || item.englishName.length > 80)) || (item.videoPlatforms !== undefined && item.videoPlatforms.length === 0)
   )) {
     return NextResponse.json({ error: "invalid_learner" }, { status: 400 });
   }
   const learnerChanges = parsedLearners
-    .filter((item: { id: string; englishName?: string; videoPlatforms?: unknown[] }) => {
+    .filter((item) => {
       const learner = ownedLearners.get(item.id);
-      return learner && (item.englishName !== learner.englishName || JSON.stringify(item.videoPlatforms ?? learner.videoPlatforms) !== JSON.stringify(learner.videoPlatforms));
-    });
+      return learner && (
+        item.englishName !== learner.englishName ||
+        JSON.stringify(item.videoPlatforms ?? learner.videoPlatforms) !== JSON.stringify(learner.videoPlatforms) ||
+        (item.interestsHobbies !== undefined && item.interestsHobbies !== (learner.interestsHobbies ?? null))
+      );
+    })
+    .map((item) => ({
+      id: item.id,
+      englishName: item.englishName,
+      videoPlatforms: item.videoPlatforms,
+      interestsHobbies: item.interestsHobbies,
+    }));
 
   if (current.account.accountType !== "guardian" && learnerChanges.some((item: { id: string; englishName?: string }) => {
     const learner = ownedLearners.get(item.id);

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { addLearner, ensureAccountSession, getAccountSession } from "@/lib/account-store";
 import { learnerToLegacyProfile } from "@/lib/student-profile-store";
+import { normalizeSelectableCoursePurposes } from "@/lib/student-survey-labels";
+import { parseStudentInterests } from "@/lib/student-interests";
 
 export async function POST(request: Request) {
   try {
@@ -17,12 +19,23 @@ export async function POST(request: Request) {
     const fullName = String(body.fullName ?? "").trim();
     const englishName = String(body.englishName ?? "").trim();
     const dateOfBirth = String(body.dateOfBirth ?? "").trim();
+    const purposes = normalizeSelectableCoursePurposes(body.purposes);
+    const interestsHobbies = parseStudentInterests(body.interestsHobbies);
 
-    if (!fullName || !englishName || !dateOfBirth) {
+    if (!fullName || !englishName || !dateOfBirth || !purposes) {
       return NextResponse.json({ error: "missing_fields" }, { status: 400 });
     }
+    if (!interestsHobbies.valid) {
+      return NextResponse.json({ error: "invalid_interests_hobbies" }, { status: 400 });
+    }
 
-    const learner = await addLearner({ fullName, englishName, dateOfBirth });
+    const learner = await addLearner({
+      fullName,
+      englishName,
+      dateOfBirth,
+      purposes,
+      interestsHobbies: interestsHobbies.value,
+    });
 
     return NextResponse.json(
       {

@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CountryCode, VideoPlatform } from "@/types";
 import { VideoPlatformSelector } from "@/components/shared/VideoPlatformSelector";
+import { StudentInterestsField } from "@/components/student/StudentInterestsField";
 import { PwaInstallHelp } from "@/components/shared/PwaInstallHelp";
 import { studentPath } from "@/lib/student-paths";
 
@@ -63,12 +64,14 @@ function PasswordInput({ id, label, value, onChange, autoComplete, showLabel, hi
 
 export default function StudentSettingsPage() {
   const t = useTranslations("studentPortal.settings");
+  const tSurvey = useTranslations("studentPortal.survey");
   const locale = useLocale();
   const { account, learners, loading, refresh } = useActiveLearner();
   const [phone, setPhone] = useState("");
   const [country, setCountry] = useState<CountryCode>("KR");
   const [learnerNames, setLearnerNames] = useState<Record<string, string>>({});
   const [learnerPlatforms, setLearnerPlatforms] = useState<Record<string, VideoPlatform[]>>({});
+  const [learnerInterests, setLearnerInterests] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<Notice>(null);
   const [saving, setSaving] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -84,12 +87,22 @@ export default function StudentSettingsPage() {
     setCountry(account.country);
     setLearnerNames(Object.fromEntries(learners.map((learner) => [learner.id, learner.englishName])));
     setLearnerPlatforms(Object.fromEntries(learners.map((learner) => [learner.id, learner.videoPlatforms])));
+    setLearnerInterests(Object.fromEntries(learners.map((learner) => [learner.id, learner.interestsHobbies ?? ""])));
   }, [account, learners]);
 
   const learnerChanges = useMemo(() => learners
-    .filter((learner) => (learnerNames[learner.id] ?? "").trim() !== learner.englishName || JSON.stringify([...(learnerPlatforms[learner.id] ?? [])].sort()) !== JSON.stringify([...learner.videoPlatforms].sort()))
-    .map((learner) => ({ id: learner.id, englishName: (learnerNames[learner.id] ?? "").trim(), videoPlatforms: learnerPlatforms[learner.id] ?? [] })),
-  [learnerNames, learnerPlatforms, learners]);
+    .filter((learner) =>
+      (learnerNames[learner.id] ?? "").trim() !== learner.englishName ||
+      JSON.stringify([...(learnerPlatforms[learner.id] ?? [])].sort()) !== JSON.stringify([...learner.videoPlatforms].sort()) ||
+      (learnerInterests[learner.id] ?? "").trim() !== (learner.interestsHobbies ?? "")
+    )
+    .map((learner) => ({
+      id: learner.id,
+      englishName: (learnerNames[learner.id] ?? "").trim(),
+      videoPlatforms: learnerPlatforms[learner.id] ?? [],
+      interestsHobbies: (learnerInterests[learner.id] ?? "").trim() || null,
+    })),
+  [learnerInterests, learnerNames, learnerPlatforms, learners]);
   const hasChanges = account
     ? phone.trim() !== account.phone || country !== account.country || learnerChanges.length > 0
     : false;
@@ -164,7 +177,19 @@ export default function StudentSettingsPage() {
             className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {COUNTRIES.map((code) => <option key={code} value={code}>{t(`country${code}`)}</option>)}
           </select><p className="text-xs leading-relaxed text-muted-foreground sm:col-span-2">{t("timezoneHint")}</p></div>
-        {account.accountType === "self" && learners[0] && <div className="sm:col-span-2"><VideoPlatformSelector value={learnerPlatforms[learners[0].id] ?? []} onChange={(value) => setLearnerPlatforms((current) => ({ ...current, [learners[0].id]: value }))} language={locale === "zh-CN" ? "zh-CN" : "ko"} /></div>}
+        {account.accountType === "self" && learners[0] && <>
+          <div className="sm:col-span-2"><VideoPlatformSelector value={learnerPlatforms[learners[0].id] ?? []} onChange={(value) => setLearnerPlatforms((current) => ({ ...current, [learners[0].id]: value }))} language={locale === "zh-CN" ? "zh-CN" : "ko"} /></div>
+          <StudentInterestsField
+            id={`interests-${learners[0].id}`}
+            value={learnerInterests[learners[0].id] ?? ""}
+            onChange={(value) => setLearnerInterests((current) => ({ ...current, [learners[0].id]: value }))}
+            label={tSurvey("interestsHobbies")}
+            hint={tSurvey("interestsHobbiesHint")}
+            placeholder={tSurvey("interestsHobbiesPlaceholder")}
+            privacyNotice={tSurvey("interestsHobbiesPrivacy")}
+            className="sm:col-span-2"
+          />
+        </>}
       </CardContent>
     </Card>
 
@@ -192,6 +217,16 @@ export default function StudentSettingsPage() {
               onChange={(event) => setLearnerNames((current) => ({ ...current, [learner.id]: event.target.value }))} required /></div>
           <ReadonlyField id={`birth-date-${learner.id}`} label={t("dateOfBirth")} value={learner.dateOfBirth.replaceAll("-", ".")} />
           <div className="sm:col-span-2"><VideoPlatformSelector value={learnerPlatforms[learner.id] ?? []} onChange={(value) => setLearnerPlatforms((current) => ({ ...current, [learner.id]: value }))} language={locale === "zh-CN" ? "zh-CN" : "ko"} /></div>
+          <StudentInterestsField
+            id={`interests-${learner.id}`}
+            value={learnerInterests[learner.id] ?? ""}
+            onChange={(value) => setLearnerInterests((current) => ({ ...current, [learner.id]: value }))}
+            label={tSurvey("interestsHobbies")}
+            hint={tSurvey("interestsHobbiesHint")}
+            placeholder={tSurvey("interestsHobbiesPlaceholder")}
+            privacyNotice={tSurvey("interestsHobbiesPrivacy")}
+            className="sm:col-span-2"
+          />
         </div>
       </section>)}</CardContent>
     </Card>}

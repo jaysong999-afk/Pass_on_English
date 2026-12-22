@@ -8,6 +8,8 @@ import {
   GraduationCap,
   MessageSquare,
   Pencil,
+  Sparkles,
+  Target,
   User,
   Video,
 } from "lucide-react";
@@ -19,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { TEACHER_TIMEZONE } from "@/lib/availability/timezone";
 import { formatDate, formatLessonTimeRange, formatTime } from "@/lib/utils";
 import type { LessonDisplayContext } from "@/lib/teacher-lesson-context";
+import { formatCoursePurposesEnglish } from "@/lib/student-survey-labels";
 import { StudentChatLink } from "@/components/teacher/StudentChatLink";
 import { TextbookHistory } from "@/components/shared/TextbookHistory";
 import type { TeacherStudentContext } from "@/types";
@@ -150,6 +153,14 @@ export function TeacherLessonDetailCard({
         </DetailItem>
         <DetailItem icon={GraduationCap} label="English Level">
           {display.englishLevel}
+        </DetailItem>
+        <DetailItem icon={Target} label="Learning Goals">
+          {display.purposes.length > 0
+            ? formatCoursePurposesEnglish(display.purposes)
+            : "Not provided"}
+        </DetailItem>
+        <DetailItem icon={Sparkles} label="Interests & Hobbies" className="sm:col-span-2">
+          {display.interestsHobbies || "Not provided"}
         </DetailItem>
         <DetailItem icon={User} label="Gender">
           {display.gender === "male" ? "Male" : display.gender === "female" ? "Female" : "—"}

@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, Check, Clock } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronUp, Clock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -89,11 +89,16 @@ export function EnrollmentFlow({ mode, teachers, enrollment }: EnrollmentFlowPro
     openSlots,
     loadingTeachers,
     loadingSlots,
+    teachersError,
+    slotsError,
+    retryTeachers,
+    retrySlots,
   } = useEnrollmentFlowState({
     mode,
     teachers,
     enrollment,
     studentFallback: tCommon("studentFallback"),
+    loadSelectedTeacherSlots: step >= 3,
   });
 
   const stepLabels = useMemo(
@@ -280,7 +285,10 @@ export function EnrollmentFlow({ mode, teachers, enrollment }: EnrollmentFlowPro
           plan={selectedPlan}
           sorted={sortedTeachers}
           loading={loadingTeachers}
+          loadError={teachersError}
+          onRetry={retryTeachers}
           selectedTeacherId={selectedTeacherId}
+          selectedTeacher={selectedTeacher ?? null}
           onSelect={handleTeacherSelect}
           onBack={() => setStep(1)}
           onNext={() => setStep(3)}
@@ -293,6 +301,8 @@ export function EnrollmentFlow({ mode, teachers, enrollment }: EnrollmentFlowPro
           teacher={selectedTeacher}
           openSlots={openSlots}
           loading={loadingSlots}
+          slotLoadError={slotsError}
+          onRetrySlots={retrySlots}
           selectedSlotId={selectedSlotId}
           onSelect={setSelectedSlotId}
           trialEligible={enrollmentPath === "trial_first"}
@@ -415,7 +425,10 @@ function TeacherStep({
   plan,
   sorted,
   loading = false,
+  loadError = false,
+  onRetry,
   selectedTeacherId,
+  selectedTeacher,
   onSelect,
   onBack,
   onNext,
@@ -423,14 +436,18 @@ function TeacherStep({
   plan: PricingPlan;
   sorted: SortedTeachersForPlan;
   loading?: boolean;
+  loadError?: boolean;
+  onRetry: () => void;
   selectedTeacherId: string | null;
+  selectedTeacher: Teacher | null;
   onSelect: (id: string) => void;
   onBack: () => void;
   onNext: () => void;
 }) {
   const t = useTranslations("studentPortal.enrollment");
-  const tCommon = useTranslations("studentPortal.common");
   const locale = useLocale() as Locale;
+  const [showClosedTeachers, setShowClosedTeachers] = useState(false);
+  const selectedCardRef = useRef<HTMLDivElement>(null);
 
   const [profileTeacher, setProfileTeacher] = useState<{
     teacher: Teacher;
@@ -441,8 +458,13 @@ function TeacherStep({
   const profileOpenSlotCount = profileTeacher?.openSlotCount;
   const profileClosed = profileTeacher?.closed ?? false;
 
+  useEffect(() => {
+    if (loading || !selectedTeacherId) return;
+    selectedCardRef.current?.scrollIntoView({ block: "nearest" });
+  }, [loading, selectedTeacherId]);
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-28 md:pb-0">
       <Card className="border-brand-100 bg-brand-50/40">
         <CardContent className="flex items-center gap-3 p-4">
           <p className="text-sm text-ink-muted">{t("selectedPlan")}</p>
@@ -450,19 +472,59 @@ function TeacherStep({
         </CardContent>
       </Card>
 
-      <p className="text-sm font-medium text-ink-muted">{t("teacherSortHint")}</p>
+      <div className="space-y-1">
+        <p className="text-sm font-medium text-ink-muted">{t("teacherSortHint")}</p>
+        {!loading && !loadError && (
+          <p className="text-xs text-ink-muted">
+            {t("availableTeacherCount", { count: sorted.available.length })}
+          </p>
+        )}
+      </div>
+
+      <TeacherActionBar
+        selectedTeacher={selectedTeacher}
+        onBack={onBack}
+        onNext={onNext}
+      />
 
       {loading ? (
-        <p className="rounded-xl border border-dashed border-gray-200 py-8 text-center text-sm text-ink-muted">
-          {t("loadingFlow")}
-        </p>
+        <div className="grid gap-3" aria-busy="true" aria-label={t("loadingFlow")}>
+          {[0, 1, 2].map((item) => (
+            <div
+              key={item}
+              className="flex items-start gap-4 rounded-2xl border border-brand-100/80 bg-white p-4"
+            >
+              <div className="h-12 w-12 shrink-0 animate-pulse rounded-xl bg-gray-100 motion-reduce:animate-none" />
+              <div className="min-w-0 flex-1 space-y-2 py-1">
+                <div className="h-4 w-32 animate-pulse rounded bg-gray-100 motion-reduce:animate-none" />
+                <div className="h-3 w-full animate-pulse rounded bg-gray-100 motion-reduce:animate-none" />
+                <div className="h-3 w-2/3 animate-pulse rounded bg-gray-100 motion-reduce:animate-none" />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : null}
 
-      {!loading && sorted.available.length > 0 && (
-        <div className="grid gap-3">
+      {!loading && loadError && (
+        <div className="rounded-2xl border border-red-100 bg-red-50/60 p-5 text-center">
+          <p className="text-sm font-medium text-red-700">{t("teacherLoadError")}</p>
+          <Button variant="secondary" size="sm" className="mt-3" onClick={onRetry}>
+            <RefreshCw className="h-4 w-4" />
+            {t("retry")}
+          </Button>
+        </div>
+      )}
+
+      {!loading && !loadError && sorted.available.length > 0 && (
+        <div
+          className="grid gap-3"
+          role="radiogroup"
+          aria-label={t("availableTeachersAria")}
+        >
           {sorted.available.map(({ teacher, openSlotCount }) => (
             <TeacherCard
               key={teacher.id}
+              containerRef={selectedTeacherId === teacher.id ? selectedCardRef : undefined}
               teacher={teacher}
               selected={selectedTeacherId === teacher.id}
               openSlotCount={openSlotCount}
@@ -476,41 +538,54 @@ function TeacherStep({
         </div>
       )}
 
-      {!loading && sorted.closed.length > 0 && (
-        <div className="space-y-3">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-            {t("closed")}
-          </p>
-          <div className="grid gap-3">
-            {sorted.closed.map(({ teacher }) => (
-              <TeacherCard
-                key={teacher.id}
-                teacher={teacher}
-                selected={false}
-                openSlotCount={0}
-                closed
-                onSelect={() => {}}
-                onViewProfile={() =>
-                  setProfileTeacher({ teacher, openSlotCount: 0, closed: true })
-                }
-              />
-            ))}
-          </div>
+      {!loading && !loadError && sorted.available.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-brand-100 bg-white px-5 py-8 text-center">
+          <p className="text-sm text-ink-muted">{t("noAvailableTeachers")}</p>
+          <Button variant="secondary" size="sm" className="mt-4" onClick={onBack}>
+            {t("chooseAnotherPlan")}
+          </Button>
         </div>
       )}
 
-      <div className="flex gap-3">
-        <Button variant="secondary" className="h-11 flex-1 rounded-xl" onClick={onBack}>
-          {tCommon("back")}
-        </Button>
-        <Button
-          className="h-11 flex-1 rounded-xl"
-          disabled={!selectedTeacherId}
-          onClick={onNext}
-        >
-          {t("nextTime")}
-        </Button>
-      </div>
+      {!loading && !loadError && sorted.closed.length > 0 && (
+        <div className="space-y-3">
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3 text-left text-sm font-medium text-ink-muted transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            aria-expanded={showClosedTeachers}
+            onClick={() => setShowClosedTeachers((show) => !show)}
+          >
+            <span>
+              {showClosedTeachers
+                ? t("hideClosedTeachers")
+                : t("showClosedTeachers", { count: sorted.closed.length })}
+            </span>
+            {showClosedTeachers ? (
+              <ChevronUp className="h-4 w-4 shrink-0" />
+            ) : (
+              <ChevronDown className="h-4 w-4 shrink-0" />
+            )}
+          </button>
+
+          {showClosedTeachers && (
+            <div className="grid gap-3">
+              {sorted.closed.map(({ teacher }) => (
+                <TeacherCard
+                  key={teacher.id}
+                  teacher={teacher}
+                  selected={false}
+                  openSlotCount={0}
+                  closed
+                  onSelect={() => {}}
+                  onViewProfile={() =>
+                    setProfileTeacher({ teacher, openSlotCount: 0, closed: true })
+                  }
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <TeacherProfileModal
         teacher={profileTeacher?.teacher ?? null}
@@ -530,7 +605,52 @@ function TeacherStep({
   );
 }
 
+function TeacherActionBar({
+  selectedTeacher,
+  onBack,
+  onNext,
+}: {
+  selectedTeacher: Teacher | null;
+  onBack: () => void;
+  onNext: () => void;
+}) {
+  const t = useTranslations("studentPortal.enrollment");
+  const tCommon = useTranslations("studentPortal.common");
+
+  return (
+    <div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border border-brand-100 bg-white/95 p-3 shadow-lg backdrop-blur md:sticky md:inset-x-auto md:bottom-auto md:top-3 md:shadow-sm">
+      <div className="flex items-center gap-2.5">
+        <div className="min-w-0 flex-1" role="status" aria-live="polite">
+          <p className="text-xs text-ink-muted">{t("selectionStatus")}</p>
+          <p className="truncate text-sm font-semibold text-ink">
+            {selectedTeacher
+              ? t("teacherSelected", { name: selectedTeacher.displayName })
+              : t("teacherSelectionPrompt")}
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="h-10 shrink-0 px-3"
+          onClick={onBack}
+        >
+          {tCommon("back")}
+        </Button>
+        <Button
+          size="sm"
+          className="h-10 shrink-0 px-3"
+          disabled={!selectedTeacher}
+          onClick={onNext}
+        >
+          {t("continueToTime")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function TeacherCard({
+  containerRef,
   teacher,
   selected,
   openSlotCount,
@@ -538,6 +658,7 @@ function TeacherCard({
   onSelect,
   onViewProfile,
 }: {
+  containerRef?: Ref<HTMLDivElement>;
   teacher: Teacher;
   selected: boolean;
   openSlotCount: number;
@@ -549,6 +670,8 @@ function TeacherCard({
 
   return (
     <div
+      ref={containerRef}
+      data-teacher-id={teacher.id}
       className={`flex w-full items-start gap-4 rounded-2xl border p-4 transition-all ${
         closed
           ? "border-gray-200 bg-gray-50 opacity-70"
@@ -583,6 +706,9 @@ function TeacherCard({
         type="button"
         disabled={closed}
         onClick={onSelect}
+        role={closed ? undefined : "radio"}
+        aria-checked={closed ? undefined : selected}
+        aria-label={closed ? undefined : t("selectTeacherAria", { name: teacher.displayName })}
         className="min-w-0 flex-1 text-left disabled:cursor-not-allowed"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -594,9 +720,19 @@ function TeacherCard({
               {t("closed")}
             </Badge>
           ) : (
-            <span className="flex items-center gap-1 text-xs font-medium text-brand-700">
-              <Clock className="h-3.5 w-3.5" />
-              {t("openSlots", { count: openSlotCount })}
+            <span className="flex items-center gap-2">
+              {selected && (
+                <span
+                  className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white"
+                  aria-hidden="true"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                </span>
+              )}
+              <span className="flex items-center gap-1 text-xs font-medium text-brand-700">
+                <Clock className="h-3.5 w-3.5" />
+                {t("openSlots", { count: openSlotCount })}
+              </span>
             </span>
           )}
         </div>
@@ -622,6 +758,8 @@ function TimeStep({
   teacher,
   openSlots,
   loading = false,
+  slotLoadError = false,
+  onRetrySlots,
   selectedSlotId,
   onSelect,
   trialEligible,
@@ -634,6 +772,8 @@ function TimeStep({
   teacher: Teacher;
   openSlots: TeacherScheduleSlot[];
   loading?: boolean;
+  slotLoadError?: boolean;
+  onRetrySlots: () => void;
   selectedSlotId: string | null;
   onSelect: (id: string) => void;
   trialEligible: boolean;
@@ -694,6 +834,14 @@ function TimeStep({
         <p className="rounded-xl border border-dashed border-gray-200 py-8 text-center text-sm text-ink-muted">
           {t("loadingFlow")}
         </p>
+      ) : slotLoadError ? (
+        <div className="rounded-2xl border border-red-100 bg-red-50/60 p-5 text-center">
+          <p className="text-sm font-medium text-red-700">{t("slotLoadError")}</p>
+          <Button variant="secondary" size="sm" className="mt-3" onClick={onRetrySlots}>
+            <RefreshCw className="h-4 w-4" />
+            {t("retry")}
+          </Button>
+        </div>
       ) : openSlots.length === 0 ? (
         <p className="rounded-xl border border-dashed border-gray-200 py-8 text-center text-sm text-ink-muted">
           {t("noTimeSlots")}

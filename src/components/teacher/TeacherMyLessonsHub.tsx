@@ -131,6 +131,10 @@ export function TeacherMyLessonsHub() {
                         <span className="font-semibold text-gray-900">Learning goals:</span>{" "}
                         {notice.purposes.length > 0 ? formatCoursePurposesEnglish(notice.purposes) : "Not provided"}
                       </p>
+                      <p className="text-sm text-gray-700">
+                        <span className="font-semibold text-gray-900">Interests & hobbies:</span>{" "}
+                        {notice.display?.interestsHobbies || "Not provided"}
+                      </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
                       <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setViewingAssignment(notice)}>

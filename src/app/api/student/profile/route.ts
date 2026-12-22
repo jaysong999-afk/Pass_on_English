@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { AccountType, CefrLevel, CountryCode, CoursePurpose } from "@/types";
+import type { AccountType, CefrLevel, CountryCode } from "@/types";
 import {
   bookTrialForLearner,
   ensureAccountSession,
@@ -15,8 +15,13 @@ import { getPricingPlanById } from "@/lib/pricing-plans/repository";
 import { reserveTeacherWeeklySlotsInDb } from "@/lib/teacher-availability/repository";
 import type { DayLabel, SlotStartTime } from "@/lib/availability/types";
 import { lessonScheduledAtToKstSlot } from "@/lib/availability/timezone";
-import { VALID_CEFR_LEVELS, VALID_COURSE_PURPOSES } from "@/lib/student-survey-labels";
+import {
+  normalizeCoursePurposes,
+  normalizeSelectableCoursePurposes,
+  VALID_CEFR_LEVELS,
+} from "@/lib/student-survey-labels";
 import { isFreeTrialEligible } from "@/lib/free-trial-policy";
+import { parseStudentInterests } from "@/lib/student-interests";
 
 /** @deprecated Prefer GET /api/student/account */
 export async function GET() {
@@ -49,6 +54,8 @@ export async function POST(request: Request) {
   const learnerEnglishName = String(body.learnerEnglishName ?? englishName).trim();
   const learnerDateOfBirth = String(body.learnerDateOfBirth ?? dateOfBirth).trim();
   const learnerGender = body.learnerGender === "male" ? "male" : "female";
+  const purposes = normalizeSelectableCoursePurposes(body.purposes);
+  const interestsHobbies = parseStudentInterests(body.interestsHobbies);
 
   if (
     !fullName ||
@@ -57,9 +64,13 @@ export async function POST(request: Request) {
     !password ||
     !learnerFullName ||
     !learnerEnglishName ||
-    !learnerDateOfBirth
+    !learnerDateOfBirth ||
+    !purposes
   ) {
     return NextResponse.json({ error: "missing_fields" }, { status: 400 });
+  }
+  if (!interestsHobbies.valid) {
+    return NextResponse.json({ error: "invalid_interests_hobbies" }, { status: 400 });
   }
 
   if (!["KR", "CN", "OTHER"].includes(country)) {
@@ -79,6 +90,8 @@ export async function POST(request: Request) {
       learnerDateOfBirth,
       learnerGender,
       videoPlatforms: ["ZOOM"],
+      purposes,
+      interestsHobbies: interestsHobbies.value,
     });
   } catch {
     return NextResponse.json({ error: "signup_failed" }, { status: 500 });
@@ -155,7 +168,7 @@ export async function PATCH(request: Request) {
   }
 
   const englishLevel = body.englishLevel as CefrLevel;
-  const purposes = body.purposes as CoursePurpose[];
+  const purposes = normalizeCoursePurposes(body.purposes);
   const surveyNotes = body.surveyNotes != null ? String(body.surveyNotes) : undefined;
   const learnerId = body.learnerId ? String(body.learnerId) : getActiveLearner().id;
 
@@ -163,12 +176,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "invalid_english_level" }, { status: 400 });
   }
 
-  if (!Array.isArray(purposes) || purposes.length === 0) {
+  if (!purposes) {
     return NextResponse.json({ error: "missing_purposes" }, { status: 400 });
-  }
-
-  if (!purposes.every((p) => VALID_COURSE_PURPOSES.includes(p))) {
-    return NextResponse.json({ error: "invalid_purposes" }, { status: 400 });
   }
 
   const updated = await updateLearnerSurvey(learnerId, { englishLevel, purposes, surveyNotes });

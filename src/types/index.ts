@@ -4,12 +4,19 @@ export type StudentGender = "male" | "female";
 export type CefrLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
 export type CoursePurpose =
   | "daily_conversation"
+  | "reading_improvement"
+  | "speaking_improvement"
+  | "exam_prep"
+  | "interview_prep"
   | "phonics"
   | "graded_reading"
+  | "current_affairs"
+  // Legacy values remain displayable for existing records, but are not
+  // offered in new student forms.
   | "debate"
   | "adult_conversation"
   | "business_english"
-  | "current_affairs";
+  | "school_english";
 export type LessonStatus =
   | "pending_payment"
   | "scheduled"
@@ -286,6 +293,7 @@ export interface Learner {
   videoPlatforms: VideoPlatform[];
   englishLevel?: CefrLevel;
   purposes?: CoursePurpose[];
+  interestsHobbies?: string;
   surveyNotes?: string;
   trialUsed: boolean;
   trialScheduledAt?: string;
@@ -373,6 +381,7 @@ export interface StudentRegistrationReview {
   videoPlatforms: VideoPlatform[];
   englishLevel?: CefrLevel;
   purposes?: CoursePurpose[];
+  interestsHobbies?: string;
   surveyNotes?: string;
   submittedAt: string;
   status: RegistrationStatus;

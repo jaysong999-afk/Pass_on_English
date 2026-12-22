@@ -289,7 +289,8 @@ migration 056 적용 후 일반 채팅은 `학생 1명 + 강사 1명 = 채팅방
 | POST | `/api/admin/lessons/operation-logs/[id]/undo` | undo | ↑ | — |
 | GET/PATCH | `/api/admin/teacher-salary` | `AdminTeacherSalaryOverview` | `teacher_salary_statements`, `teacher_bonuses`, `salary_settings`, `teachers` | § 아래 |
 | GET/PATCH | `/api/admin/teachers`, `[id]` | teachers list/detail | `teachers` | `[id]` PATCH: `status` only |
-| GET | `/api/admin/students/[id]` | student detail | `students`, `enrollments`, `lessons`, … | aggregate DTO |
+| GET | `/api/admin/students` | student overview | `students`, `enrollments`, `lessons` | `tab=active\|past`; 필요한 열만 조회하고 탭별 목록·요약·강사 필터 반환 |
+| GET | `/api/admin/students/[id]` | student detail | `students`, `enrollments`, detail tables | `section=summary\|lessons\|payments\|feedback\|reports\|reschedule\|chat`; summary 우선, 이력 지연 조회. lessons는 `before` 커서로 30건씩 조회. section 미지정은 진단 호환용 aggregate DTO |
 | GET/PATCH | `/api/admin/dashboard-settings` | `AdminDashboardSlogan` | 🗄️ `dashboard_settings` | `{ slogan }` |
 | GET/POST | `/api/admin/faq` | `AdminFaqManager` | 🗄️ `faq_items` | CRUD fields |
 | PATCH/DELETE | `/api/admin/faq/[id]` | FAQ edit/delete | 🗄️ | — |

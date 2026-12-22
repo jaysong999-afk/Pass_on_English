@@ -177,7 +177,7 @@ export async function loadAccountSession(): Promise<AccountSession | null> {
   const { data: students, error: studentsError } = await supabase
     .from("students")
     .select(
-      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, onboarding_note, trial_used, is_active, created_at, video_platforms"
+      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, interests_hobbies, onboarding_note, trial_used, is_active, created_at, video_platforms"
     )
     .eq("account_holder_id", user.id)
     .eq("is_active", true)
@@ -212,7 +212,12 @@ export async function getAccountSessionFromDb(): Promise<AccountSession | null> 
 export async function updateAccountProfileInDb(input: {
   phone?: string;
   country?: CountryCode;
-  learners?: Array<{ id: string; englishName?: string; videoPlatforms?: import("@/types").VideoPlatform[] }>;
+  learners?: Array<{
+    id: string;
+    englishName?: string;
+    videoPlatforms?: import("@/types").VideoPlatform[];
+    interestsHobbies?: string | null;
+  }>;
 }): Promise<AccountSession | null> {
   const { supabase, user } = await requireAuthUser();
   if (!user) return null;
@@ -261,6 +266,9 @@ export async function updateAccountProfileInDb(input: {
     const patch = {
       ...(englishName ? { english_name: englishName } : {}),
       ...(learner.videoPlatforms ? { video_platforms: learner.videoPlatforms } : {}),
+      ...(learner.interestsHobbies !== undefined
+        ? { interests_hobbies: learner.interestsHobbies?.trim() || null }
+        : {}),
     };
     const { data, error } = await supabase
       .from("students")
@@ -269,7 +277,7 @@ export async function updateAccountProfileInDb(input: {
       .eq("account_holder_id", user.id)
       .select("id")
       .maybeSingle();
-    if (error) throw new Error(`student_english_name_update_failed: ${error.message}`);
+    if (error) throw new Error(`student_profile_update_failed: ${error.message}`);
     if (!data) throw new Error("learner_not_found");
   }
 
@@ -341,9 +349,11 @@ export async function registerAccountInDb(
       country: mapDbCountry(input.country),
       trial_used: false,
       video_platforms: input.videoPlatforms,
+      purposes: input.purposes,
+      interests_hobbies: input.interestsHobbies ?? null,
     })
     .select(
-      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, onboarding_note, trial_used, is_active, created_at, video_platforms"
+      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, interests_hobbies, onboarding_note, trial_used, is_active, created_at, video_platforms"
     )
     .single();
 
@@ -394,9 +404,11 @@ export async function addLearnerInDb(input: AddLearnerInput): Promise<Learner> {
       date_of_birth: input.dateOfBirth,
       country: mapDbCountry(country),
       trial_used: false,
+      purposes: input.purposes,
+      interests_hobbies: input.interestsHobbies ?? null,
     })
     .select(
-      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, onboarding_note, trial_used, is_active, created_at, video_platforms"
+      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, interests_hobbies, onboarding_note, trial_used, is_active, created_at, video_platforms"
     )
     .single();
 
@@ -423,6 +435,7 @@ export async function addLearnerInDb(input: AddLearnerInput): Promise<Learner> {
       learnerFullName: input.fullName.trim(),
       learnerEnglishName: input.englishName.trim(),
       learnerDateOfBirth: input.dateOfBirth,
+      purposes: input.purposes,
       learnerId: student.id,
     });
   }
@@ -448,7 +461,7 @@ export async function updateLearnerSurveyInDb(
     .eq("id", learnerId)
     .eq("account_holder_id", user.id)
     .select(
-      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, onboarding_note, trial_used, is_active, created_at, video_platforms"
+      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, interests_hobbies, onboarding_note, trial_used, is_active, created_at, video_platforms"
     )
     .maybeSingle();
 
@@ -491,7 +504,7 @@ export async function bookTrialForLearnerInDb(
     .eq("id", learnerId)
     .eq("account_holder_id", user.id)
     .select(
-      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, onboarding_note, trial_used, is_active, created_at, video_platforms"
+      "id, account_holder_id, full_name, english_name, date_of_birth, gender, country, english_level, purposes, interests_hobbies, onboarding_note, trial_used, is_active, created_at, video_platforms"
     )
     .maybeSingle();
 

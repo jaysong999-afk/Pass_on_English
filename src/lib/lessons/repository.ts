@@ -192,6 +192,56 @@ export async function listStudentLessonsInDb(studentId: string): Promise<Lesson[
   return lessons;
 }
 
+export interface StudentLessonPage {
+  lessons: Lesson[];
+  nextCursor?: string;
+}
+
+/** Bounded history read for admin detail pages. */
+export async function listStudentLessonsPageInDb(
+  studentId: string,
+  options: { before?: string; limit?: number } = {}
+): Promise<StudentLessonPage> {
+  const limit = Math.min(Math.max(options.limit ?? 30, 1), 50);
+  const supabase = createBootstrapDbClient();
+  let query = supabase
+    .from("lessons")
+    .select(LESSON_SELECT)
+    .eq("student_id", studentId)
+    .order("scheduled_at", { ascending: false })
+    .limit(limit + 1);
+
+  if (options.before) query = query.lt("scheduled_at", options.before);
+  const { data, error } = await query;
+  if (error) throw new Error(`student_lessons_page_fetch_failed: ${error.message}`);
+
+  const rows = (data ?? []) as unknown as LessonJoinRow[];
+  const hasMore = rows.length > limit;
+  const lessons = rows.slice(0, limit).map((row) => rowToLesson(row));
+  lessons.forEach(patchLessonInCache);
+  return {
+    lessons,
+    nextCursor: hasMore ? lessons[lessons.length - 1]?.scheduledAt : undefined,
+  };
+}
+
+export async function getNextStudentLessonInDb(studentId: string): Promise<Lesson | undefined> {
+  const supabase = createBootstrapDbClient();
+  const { data, error } = await supabase
+    .from("lessons")
+    .select(LESSON_SELECT)
+    .eq("student_id", studentId)
+    .eq("is_trial", false)
+    .in("status", ["scheduled", "reschedule_pending"])
+    .gte("scheduled_at", new Date().toISOString())
+    .order("scheduled_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw new Error(`student_next_lesson_fetch_failed: ${error.message}`);
+  return data ? rowToLesson(data as unknown as LessonJoinRow) : undefined;
+}
+
 export async function listFuturePaidLessonsForEnrollmentInDb(
   enrollmentId: string,
   studentId: string,

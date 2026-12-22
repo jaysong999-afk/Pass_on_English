@@ -19,6 +19,7 @@ export interface StudentDbRow {
   country: Extract<CountryCode, "KR" | "CN" | "PH"> | null;
   english_level: string | null;
   purposes: string[] | null;
+  interests_hobbies: string | null;
   onboarding_note: string | null;
   trial_used: boolean;
   is_active: boolean;
@@ -57,6 +58,7 @@ export function studentDbRowToLearner(row: StudentDbRow, meta?: LearnerDbMeta): 
     videoPlatforms: row.video_platforms?.length ? row.video_platforms : ["ZOOM"],
     englishLevel: (row.english_level as CefrLevel | null) ?? undefined,
     purposes: row.purposes?.length ? (row.purposes as CoursePurpose[]) : undefined,
+    interestsHobbies: row.interests_hobbies?.trim() || undefined,
     surveyNotes: row.onboarding_note ?? undefined,
     trialUsed: row.trial_used,
     trialScheduledAt: meta?.trialScheduledAt,

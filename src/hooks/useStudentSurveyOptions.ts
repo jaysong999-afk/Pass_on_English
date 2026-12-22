@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { CefrLevel, CoursePurpose } from "@/types";
-import { VALID_CEFR_LEVELS, VALID_COURSE_PURPOSES } from "@/lib/student-survey-labels";
+import { COURSE_PURPOSES, VALID_CEFR_LEVELS } from "@/lib/student-survey-labels";
 
 export function useStudentSurveyOptions() {
   const t = useTranslations("studentPortal.survey");
@@ -12,9 +12,10 @@ export function useStudentSurveyOptions() {
     label: t(`cefr.${value}`),
   }));
 
-  const coursePurposes = VALID_COURSE_PURPOSES.map((value) => ({
-    value: value as CoursePurpose,
+  const coursePurposes = COURSE_PURPOSES.map(({ value }) => ({
+    value,
     label: t(`purposesLabels.${value}`),
+    description: t(`purposeDescriptions.${value}`),
   }));
 
   return { cefrLevels, coursePurposes };

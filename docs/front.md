@@ -371,11 +371,11 @@
 
 ### 5.4 관리자 페이지
 
-- **학생 현황**: 수강 중/과거 수강자 필터, 입금 여부, 입금 확인 버튼
+- **학생 현황**: 수강 중/과거 수강자를 탭별로 지연 조회하며, 현재 정규 수업 시간·다음 수업·담당 강사·잔여 수업·결제 상태를 한 행에서 확인. 입금 확인 요청·종료 임박·일정 미등록 요약 필터, 강사 필터, 검색, 25명 단위 화면 페이지 제공
 - **선생님 현황**: 프로필, 진행 수업, 시급 설정
 - **선생님 프로필 관리** (`/admin/teacher-profiles`): displayName, bio, specialties, hourlyRatePhp CRUD
 - **요금제** (`/admin/pricing`): PricingPlan CRUD — Supabase `pricing_plans` (`sessionMinutes`, `scheduleDays`, i18n name)
-- **학생 상세** (`/admin/students/[id]`): 가입 메모·성별·플랫폼, 수업 로그의 교재·진도, **수업 횟수 관리** (`EnrollmentSessionEditor`), 활성 수강의 **환불·수강 취소** (`AdminEnrollmentRefundDialog`)
+- **학생 상세** (`/admin/students/[id]`): 학습자·보호자 계정·가입 상태·플랫폼·학습 설문·체험 수업·정규 일정·다음 수업·수강계약 전체 필드를 확인. 수업/결제/피드백/성장 레포트/변경 요청/채팅은 탭 최초 진입 시 지연 조회하고 수업은 30건씩 추가 조회. **수업 횟수 관리** (`EnrollmentSessionEditor`)와 조정 이력, 활성 수강의 **환불·수강 취소** (`AdminEnrollmentRefundDialog`) 제공
 - **검토 센터** (`/admin/reschedule`): 수업 변경은 상대방 승인 상태를 모니터링하고 장기 미응답·수업 임박 건만 `처리 필요`에 집계; 가입·입금은 관리자 처리 업무
 - **수업 운영 센터** (`/admin/operations`): `AdminOperationsCenter` — 아래 §5.4.1
 - **강사 급여** (`/admin/teacher-salary`): 월별 명세, live estimate → processing 확정, paid 처리

@@ -52,6 +52,10 @@ interface StudentRegistrationReviewRow {
   submitted_at: string;
   reviewed_at: string | null;
   reviewed_by: string | null;
+  student:
+    | { interests_hobbies: string | null }
+    | Array<{ interests_hobbies: string | null }>
+    | null;
 }
 
 function normalizePurposes(purposes: string[] | null | undefined): CoursePurpose[] | undefined {
@@ -60,6 +64,7 @@ function normalizePurposes(purposes: string[] | null | undefined): CoursePurpose
 }
 
 function rowToReview(row: StudentRegistrationReviewRow): StudentRegistrationReview {
+  const student = Array.isArray(row.student) ? row.student[0] : row.student;
   return {
     id: row.id,
     accountHolderName: row.account_holder_name,
@@ -74,6 +79,7 @@ function rowToReview(row: StudentRegistrationReviewRow): StudentRegistrationRevi
     videoPlatforms: row.video_platforms?.length ? row.video_platforms : ["ZOOM"],
     englishLevel: (row.english_level as CefrLevel | null) ?? undefined,
     purposes: normalizePurposes(row.purposes),
+    interestsHobbies: student?.interests_hobbies?.trim() || undefined,
     surveyNotes: row.survey_notes ?? undefined,
     submittedAt: row.submitted_at,
     status: row.status,
@@ -81,7 +87,7 @@ function rowToReview(row: StudentRegistrationReviewRow): StudentRegistrationRevi
 }
 
 const SELECT_COLUMNS =
-  "id, account_holder_name, account_email, account_phone, account_type, country, learner_full_name, learner_english_name, learner_date_of_birth, learner_gender, video_platforms, english_level, purposes, survey_notes, status, submitted_at, reviewed_at, reviewed_by";
+  "id, account_holder_name, account_email, account_phone, account_type, country, learner_full_name, learner_english_name, learner_date_of_birth, learner_gender, video_platforms, english_level, purposes, survey_notes, status, submitted_at, reviewed_at, reviewed_by, student:students(interests_hobbies)";
 
 async function fetchRegistrationRows(): Promise<StudentRegistrationReviewRow[]> {
   const supabase = await createClient();

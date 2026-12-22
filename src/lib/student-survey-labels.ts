@@ -10,33 +10,84 @@ export const CEFR_LEVELS: { value: CefrLevel; label: string }[] = [
 ];
 
 export const COURSE_PURPOSES: { value: CoursePurpose; label: string }[] = [
-  { value: "daily_conversation", label: "일상회화" },
+  { value: "daily_conversation", label: "회화 연습" },
+  { value: "reading_improvement", label: "독해 실력 향상" },
+  { value: "speaking_improvement", label: "말하기 실력 향상" },
+  { value: "exam_prep", label: "시험 준비" },
+  { value: "interview_prep", label: "인터뷰 준비" },
   { value: "phonics", label: "파닉스" },
   { value: "graded_reading", label: "영어 원서 리딩" },
-  { value: "debate", label: "Debate" },
-  { value: "adult_conversation", label: "성인 영어회화" },
-  { value: "business_english", label: "비즈니스 영어" },
   { value: "current_affairs", label: "시사 영어" },
 ];
+
+const LEGACY_COURSE_PURPOSE_LABELS: Partial<Record<CoursePurpose, string>> = {
+  debate: "토론",
+  adult_conversation: "성인 영어회화",
+  business_english: "비즈니스 영어",
+  school_english: "학교 영어",
+};
 
 const CEFR_LABEL_MAP = Object.fromEntries(CEFR_LEVELS.map((l) => [l.value, l.label])) as Record<
   CefrLevel,
   string
 >;
 
-const PURPOSE_LABEL_MAP = Object.fromEntries(
-  COURSE_PURPOSES.map((p) => [p.value, p.label])
-) as Record<CoursePurpose, string>;
+const PURPOSE_LABEL_MAP = {
+  ...Object.fromEntries(COURSE_PURPOSES.map((p) => [p.value, p.label])),
+  ...LEGACY_COURSE_PURPOSE_LABELS,
+} as Record<CoursePurpose, string>;
 
 const PURPOSE_LABEL_MAP_EN: Record<CoursePurpose, string> = {
-  daily_conversation: "Daily conversation",
+  daily_conversation: "Conversation practice",
+  reading_improvement: "Reading comprehension",
+  speaking_improvement: "Speaking improvement",
+  exam_prep: "Exam preparation",
+  interview_prep: "Interview preparation",
   phonics: "Phonics",
-  graded_reading: "Graded reading",
+  graded_reading: "English book reading",
+  current_affairs: "Current affairs",
   debate: "Debate",
   adult_conversation: "Adult conversation",
   business_english: "Business English",
-  current_affairs: "Current affairs",
+  school_english: "School English",
 };
+
+const SELECTABLE_COURSE_PURPOSE_VALUES = new Set<CoursePurpose>(
+  COURSE_PURPOSES.map((purpose) => purpose.value)
+);
+const ALL_COURSE_PURPOSE_VALUES = new Set<CoursePurpose>([
+  ...SELECTABLE_COURSE_PURPOSE_VALUES,
+  ...(Object.keys(LEGACY_COURSE_PURPOSE_LABELS) as CoursePurpose[]),
+]);
+
+export const MAX_COURSE_PURPOSES = 3;
+
+function normalizeCoursePurposeValues(
+  value: unknown,
+  allowedValues: Set<CoursePurpose>
+): CoursePurpose[] | null {
+  if (!Array.isArray(value)) return null;
+  const normalized: CoursePurpose[] = [];
+
+  for (const item of value) {
+    if (typeof item !== "string" || !allowedValues.has(item as CoursePurpose)) {
+      return null;
+    }
+    if (!normalized.includes(item as CoursePurpose)) normalized.push(item as CoursePurpose);
+  }
+
+  return normalized.length >= 1 && normalized.length <= MAX_COURSE_PURPOSES
+    ? normalized
+    : null;
+}
+
+export function normalizeSelectableCoursePurposes(value: unknown): CoursePurpose[] | null {
+  return normalizeCoursePurposeValues(value, SELECTABLE_COURSE_PURPOSE_VALUES);
+}
+
+export function normalizeCoursePurposes(value: unknown): CoursePurpose[] | null {
+  return normalizeCoursePurposeValues(value, ALL_COURSE_PURPOSE_VALUES);
+}
 
 export function formatCefrLevel(level: CefrLevel): string {
   return CEFR_LABEL_MAP[level] ?? level;
@@ -51,4 +102,7 @@ export function formatCoursePurposesEnglish(purposes: CoursePurpose[]): string {
 }
 
 export const VALID_CEFR_LEVELS = CEFR_LEVELS.map((l) => l.value);
-export const VALID_COURSE_PURPOSES = COURSE_PURPOSES.map((p) => p.value);
+export const VALID_COURSE_PURPOSES: CoursePurpose[] = [
+  ...COURSE_PURPOSES.map((purpose) => purpose.value),
+  ...(Object.keys(LEGACY_COURSE_PURPOSE_LABELS) as CoursePurpose[]),
+];
