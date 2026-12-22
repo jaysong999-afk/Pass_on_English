@@ -140,11 +140,19 @@ console.log("PASS expired endpoints pruned; transient failures retained; minimal
   assert.equal(sent[0].payload.portalRole, "student");
 }
 {
+  let activeTeacherChecks = 0;
   const api = load("src/lib/notifications/resolve-user-id.ts", {
-    "@/lib/auth/session": { getAuthContext: async () => ({ userId: "teacher", profile: { role: "teacher" } }) },
+    "@/lib/auth/session": {
+      getAuthContext: async () => ({ userId: "teacher", profile: { role: "teacher" } }),
+      assertTeacherIsActive: async (userId) => {
+        assert.equal(userId, "teacher");
+        activeTeacherChecks += 1;
+      },
+    },
   });
   assert.equal(await api.resolveNotificationUserId("student"), null);
   assert.equal(await api.resolveNotificationUserId("teacher"), "teacher");
+  assert.equal(activeTeacherChecks, 1);
 }
 console.log("PASS recipient-scoped push, active-room suppression, localized links and role enforcement");
 
