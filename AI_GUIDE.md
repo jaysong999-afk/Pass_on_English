@@ -3,9 +3,9 @@
 > 이 문서는 AI와 개발자가 작업을 시작할 때 가장 먼저 확인해야 하는 프로젝트의 단일 진실 공급원(SSOT)이다.
 > 다른 문서·대화·주석·과거 배포 기록이 이 문서와 충돌하면 이 문서를 우선한다. 충돌을 발견하면 추측하지 말고 사실을 재검증한 뒤 이 문서도 함께 갱신한다.
 
-최종 검증일: 2026-12-22 (학생 온보딩·관리자 학생 현황 개선 릴리스 `250078e` 운영 배포·HTTPS 검증 완료)
+최종 검증일: 2026-12-23 (의존성 보안 패치 릴리스 `6f9b915` 운영 배포·HTTPS 검증 완료)
 기준 브랜치: `main`
-검증된 운영 기준 커밋: `250078e` (`feat: improve student onboarding and admin overview`)
+검증된 운영 기준 커밋: `6f9b915` (`chore: patch dependency vulnerabilities`)
 
 ## 1. 절대 혼동하면 안 되는 운영 정보
 
@@ -23,7 +23,7 @@
 | 운영 배포 방식 | Docker Compose (`app`, `cron`, `nginx`) |
 | 서버 릴리스 경로 | `/opt/pass-on-english/releases/<git-short-sha>/deploy/tencent-lighthouse` |
 | DB migration 최신 기준 | `059_student_interests_hobbies.sql` — 2026-12-22 싱가포르 운영 DB 단독 적용·컬럼/300자 제약/위반 데이터 0건 검증 완료 |
-| 현재 운영 이미지 / 릴리스 | `pass-on-english:250078e` / `/opt/pass-on-english/releases/250078e` |
+| 현재 운영 이미지 / 릴리스 | `pass-on-english:6f9b915` / `/opt/pass-on-english/releases/6f9b915` |
 | 남은 검증 | 실제 기기의 재부팅 후 로그인 유지와 설치·권한 허용·양방향 Push 수신, 승인된 운영 수강 이관·환불의 실기기·실데이터 확인 필요 |
 
 ### 금지된 연결
@@ -327,6 +327,14 @@ https://passonenglish.com/api/health     → 200
 - 커밋 `250078e`를 `origin/main`에 푸시하고 `/opt/pass-on-english/releases/250078e`에 배포했다. 기존 `b3a6e88` 운영 환경파일을 서버 내부에서 복사하고 이미지 태그만 변경했으며 싱가포르 Supabase URL, `ADMIN_MFA_MODE=required`, 필수 비밀값 존재를 원문 노출 없이 확인했다.
 - 로컬 TypeScript·학생 관심사·회원가입·플랫폼·강사 수업·컴포넌트·관리자 학생 현황·탐색·API/부트스트랩/RLS 경계 테스트와 production build를 통과했다. 2GB 호스트에서는 CPU 1코어·RAM 1200MB·메모리+스왑 2GB 제한 BuildKit으로 96개 경로를 생성했고 이미지 `pass-on-english:250078e` ID는 `sha256:b4cd63d18c654973ea2edb85d05a2a232b52e1aef5f738d3c9ed6adcb75ce9f0`이다.
 - 격리 후보에서 주요 화면·health 200, 관리자·학생·강사 보호 API 익명 401, 싱가포르 Supabase 런타임과 오류 로그 0건을 확인한 뒤 app→cron→nginx 순서로 전환했다. 운영 app은 healthy·재시작 0이고 외부 HTTPS/PWA 경로 200, HTTP→HTTPS 301, 보호 API 401, Nginx 설정 검사를 통과했다. 이전 `b3a6e88` 이미지와 릴리스는 즉시 롤백용으로 보존했다.
+
+2026-12-23 의존성 보안 패치 배포 검증:
+
+- 커밋 `6f9b915`에서 Next.js·`eslint-config-next`를 `15.5.31`로 올리고 PostCSS `8.5.24`, Sharp 하위 SemVer `7.8.6`을 고정했다. 잠금파일 기준 production 및 전체 `npm audit` 결과는 모두 취약점 0건이다. Recharts 2.x 지원 종료 경고는 보안 취약점이 아니며 3.x 전환은 별도 호환성 작업으로 유지한다.
+- 로컬 clean install, TypeScript, production build, 회원가입·컴포넌트·다국어/SEO·PWA/Push 회귀 검사를 통과했다. 인증·거래 종단간 검사의 나머지 실패는 기존 테스트 계정 자격 증명 불일치로 분류했으며 운영 데이터나 계정을 자동 변경하지 않았다.
+- 기존 `250078e` 운영 환경파일을 서버 내부에서 복사하고 이미지 태그만 변경했다. 싱가포르 Supabase URL, `ADMIN_MFA_MODE=required`, 필수 비밀값 존재를 원문 노출 없이 확인했다. DB migration과 운영 DB 변경은 없다.
+- 2GB 호스트에서 CPU 1코어·RAM 1200MB·메모리+스왑 2GB 제한 BuildKit으로 96개 경로를 생성했고 이미지 `pass-on-english:6f9b915` ID는 `sha256:9e024b9d15e6fddb335cc97a346221af52eaa3b1d5ebf7155d411177f4a8d40f`이다.
+- 격리 후보와 운영에서 주요 HTTPS/PWA 경로 200, HTTP→HTTPS 301, 관리자·학생·강사 보호 API 익명 401을 확인했다. app은 healthy·재시작 0, app 오류와 Nginx 5xx는 0건이며 cron 두 작업은 2회 연속 성공했다. 이전 `250078e` 이미지와 릴리스는 즉시 롤백용으로 보존했다.
 
 ## 7. 테스트 기준
 
