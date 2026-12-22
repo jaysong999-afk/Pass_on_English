@@ -3,9 +3,9 @@
 > 이 문서는 AI와 개발자가 작업을 시작할 때 가장 먼저 확인해야 하는 프로젝트의 단일 진실 공급원(SSOT)이다.
 > 다른 문서·대화·주석·과거 배포 기록이 이 문서와 충돌하면 이 문서를 우선한다. 충돌을 발견하면 추측하지 말고 사실을 재검증한 뒤 이 문서도 함께 갱신한다.
 
-최종 검증일: 2026-12-18 (학생·강사 계정 복구 릴리스 `b3a6e88` 운영 배포·HTTPS 검증 완료)
+최종 검증일: 2026-12-22 (학생 온보딩·관리자 학생 현황 개선 릴리스 `250078e` 운영 배포·HTTPS 검증 완료)
 기준 브랜치: `main`
-검증된 운영 기준 커밋: `b3a6e88` (`feat: add student and teacher password recovery`)
+검증된 운영 기준 커밋: `250078e` (`feat: improve student onboarding and admin overview`)
 
 ## 1. 절대 혼동하면 안 되는 운영 정보
 
@@ -22,8 +22,8 @@
 | 폐기 대상 Supabase project ref | `yldtimpsgumheiahcwwi` |
 | 운영 배포 방식 | Docker Compose (`app`, `cron`, `nginx`) |
 | 서버 릴리스 경로 | `/opt/pass-on-english/releases/<git-short-sha>/deploy/tencent-lighthouse` |
-| DB migration 최신 기준 | `058_teacher_onboarding_lifecycle.sql` — 2026-12-09 싱가포르 운영 DB 단독 적용·컬럼/인덱스/RLS/RPC 권한/신청자 백필 검증 완료 |
-| 현재 운영 이미지 / 릴리스 | `pass-on-english:b3a6e88` / `/opt/pass-on-english/releases/b3a6e88` |
+| DB migration 최신 기준 | `059_student_interests_hobbies.sql` — 2026-12-22 싱가포르 운영 DB 단독 적용·컬럼/300자 제약/위반 데이터 0건 검증 완료 |
+| 현재 운영 이미지 / 릴리스 | `pass-on-english:250078e` / `/opt/pass-on-english/releases/250078e` |
 | 남은 검증 | 실제 기기의 재부팅 후 로그인 유지와 설치·권한 허용·양방향 Push 수신, 승인된 운영 수강 이관·환불의 실기기·실데이터 확인 필요 |
 
 ### 금지된 연결
@@ -106,6 +106,7 @@ rg -n "yldtimpsgumheiahcwwi" src scripts deploy supabase .github
 - `056_close_expired_enrollment_chats.sql`은 2026-10-08 싱가포르 운영 DB에 단독 트랜잭션으로 적용했다. 적용 전 채팅방 10개·학생/강사 조합 8개·중복 조합 2개를 확인했고, 적용 후 채팅방 8개·조합 8개·중복 0개·별칭 2개·메시지 21개를 확인했다. 학생·강사 쌍별 UNIQUE, 기존 중복 방 병합, 수강 lifecycle trigger, 재수강 재개, 최종 수강 종료 차단, 과거 링크 resolver와 역할별 RPC 권한을 검증했다. 연계 앱은 `2bfa6a6`으로 운영 배포했다.
 - `057_admin_security_audit.sql`은 2026-10-19 싱가포르 운영 DB에 단독 트랜잭션으로 적용했다. `admin_security_events`와 보조 인덱스 2개, RLS와 관리자 SELECT 정책을 확인했다. `anon`은 실제 REST 조회가 `401/42501`로 거부되고, `authenticated`는 SELECT만 허용되며 관리자 컨텍스트만 행을 조회했다. `service_role` 실제 INSERT도 확인했으며 검증용 임시 행은 즉시 제거했다. 연계 관리자 보안 앱은 `ee6ad29`부터 운영 배포됐다.
 - `058_teacher_onboarding_lifecycle.sql`은 2026-12-09 싱가포르 운영 DB에 명시적 단독 트랜잭션으로 적용했다. 신청자 Auth/profile UUID 컬럼·복합 인덱스·본인 조회 RLS와 관리자 원자 승인/거절 RPC를 추가했다. 신청 7건 전부 신청자 UUID로 백필되고 매칭 가능한 누락은 0건이며 기존 신청 7건·대기 2건·강사 6명·대기 강사 1명·관리자 2명은 보존됐다. RPC는 `SECURITY DEFINER`, `postgres` 소유, `search_path=pg_catalog`이고 `PUBLIC`·`anon` 실행은 차단되며 `authenticated`만 호출 가능하고 함수 내부에서 관리자 역할을 재검증한다.
+- `059_student_interests_hobbies.sql`은 2026-12-22 싱가포르 운영 DB에 공식 CLI `db query`로 SQL 파일 하나만 적용했다. `students.interests_hobbies` 텍스트 컬럼과 300자 길이 제약을 추가했으며 기존 데이터는 변경하지 않았다. 적용 후 컬럼·제약 정의, 300자 초과 행 0건을 읽기 전용으로 확인했다.
 - 같은 날 운영 DB에 `supabase_migrations.schema_migrations`가 없음을 확인했다. 043은 Management API를 통한 해당 SQL 파일 단독 트랜잭션 실행으로 적용했고, CLI 이력을 임의로 생성하거나 과거 이력을 복구하지 않았다. `db push`/전체 migration 재적용 금지: 실제 객체와 과거 적용 기록을 대조한 이력 정합화가 먼저 필요하다.
 - 로컬 `supabase/.temp`의 구 프로젝트 연결을 발견하여 실행을 중단한 후, 공식 CLI `link`로 싱가포르 project ref 및 pooler를 재설정·확인했다. 향후 CLI 실행 전 숨김/ignored 파일의 project-ref도 반드시 확인한다.
 - 운영 DB 적용 전 대상 project ref를 출력 가능한 비밀이 아닌 URL/ref 수준에서 확인하고, 데이터 보존형 SQL인지 검토한다.
@@ -126,7 +127,7 @@ rg -n "yldtimpsgumheiahcwwi" src scripts deploy supabase .github
 해당 릴리스 `.env.production`에 로컬 공개키·비밀키 두 항목만 등록했다. 키 쌍 정상 및 로컬/서버 파일 일치 확인.
 기존 `VAPID_SUBJECT`와 Supabase 설정은 보존했고 원본은 동일 디렉터리의 `.env.production.pre-vapid-*`로 백업했다(두 파일 모두 600).
 이후 사용자 승인으로 `35bb954` 새 릴리스에 환경파일을 복사하고 이미지 태그만 바꿔 새 이미지를 빌드·배포했다.
-현재 환경파일은 `/opt/pass-on-english/releases/b3a6e88/deploy/tencent-lighthouse/.env.production`이다.
+현재 환경파일은 `/opt/pass-on-english/releases/250078e/deploy/tencent-lighthouse/.env.production`이다.
 실행 컨테이너 키와 환경파일 일치, 키 쌍 정상, 실제 HTTPS 브라우저 코드의 공개키 포함 및 비밀키 비노출을 확인했다.
 
 2026-10-19 관리자 보안 비밀값 등록: 기존 운영 환경파일을 `.env.production.bak-admin-security-20261019T125717Z`로 백업하고 `ADMIN_SECURITY_EVENT_HMAC_KEY`, `ADMIN_MFA_SESSION_SECRET`, `ADMIN_MFA_MAX_AGE_DAYS=7`을 등록했다. 두 파일은 소유자 전용 `600` 권한이며 원문은 출력·문서화하지 않았다. 준비 기간에는 `ADMIN_MFA_MODE=optional`을 사용했고, 두 관리자 모두 TOTP 등록·재로그인을 마친 뒤 2026-10-21 `required`로 전환했다.
@@ -319,6 +320,13 @@ https://passonenglish.com/api/health     → 200
 - 격리 후보에서 한·중·강사 로그인·비밀번호 찾기·재설정 화면 200, 복구 목적지 검증 400/200, Secure·HttpOnly·SameSite=Lax 쿠키, 미분류 API 401과 싱가포르 Supabase 런타임을 확인한 뒤 app→cron→nginx 순서로 전환했다.
 - 운영 app은 healthy·재시작 0이고 외부 주요 HTTPS/PWA 경로 200, HTTP→HTTPS 301, 관리자 익명 화면 307, 관리자·미분류 API 401을 확인했다. cron 두 작업은 2회 연속 `failed: 0`, 배포 후 app 오류와 Nginx 5xx는 0건이다. 이전 `6bceaed` 이미지와 릴리스는 즉시 롤백용으로 보존했다.
 - 실제 메일 수신·PKCE 링크·비밀번호 변경·기존 세션 종료의 종단간 검증은 승인된 학생·강사 테스트 계정으로 사용자가 수행한다.
+
+2026-12-22 migration 059 및 학생 온보딩·관리자 학생 현황 개선 배포 검증:
+
+- migration `059_student_interests_hobbies.sql`을 싱가포르 운영 DB에 단독 적용했다. 학생 관심사·흥미·취미 텍스트 컬럼과 300자 제약이 존재하고 제약 위반 행은 0건임을 읽기 전용으로 확인했다.
+- 커밋 `250078e`를 `origin/main`에 푸시하고 `/opt/pass-on-english/releases/250078e`에 배포했다. 기존 `b3a6e88` 운영 환경파일을 서버 내부에서 복사하고 이미지 태그만 변경했으며 싱가포르 Supabase URL, `ADMIN_MFA_MODE=required`, 필수 비밀값 존재를 원문 노출 없이 확인했다.
+- 로컬 TypeScript·학생 관심사·회원가입·플랫폼·강사 수업·컴포넌트·관리자 학생 현황·탐색·API/부트스트랩/RLS 경계 테스트와 production build를 통과했다. 2GB 호스트에서는 CPU 1코어·RAM 1200MB·메모리+스왑 2GB 제한 BuildKit으로 96개 경로를 생성했고 이미지 `pass-on-english:250078e` ID는 `sha256:b4cd63d18c654973ea2edb85d05a2a232b52e1aef5f738d3c9ed6adcb75ce9f0`이다.
+- 격리 후보에서 주요 화면·health 200, 관리자·학생·강사 보호 API 익명 401, 싱가포르 Supabase 런타임과 오류 로그 0건을 확인한 뒤 app→cron→nginx 순서로 전환했다. 운영 app은 healthy·재시작 0이고 외부 HTTPS/PWA 경로 200, HTTP→HTTPS 301, 보호 API 401, Nginx 설정 검사를 통과했다. 이전 `b3a6e88` 이미지와 릴리스는 즉시 롤백용으로 보존했다.
 
 ## 7. 테스트 기준
 
